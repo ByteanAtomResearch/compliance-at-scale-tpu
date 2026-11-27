@@ -123,20 +123,24 @@ def require_backend(backend: str, installed: list[tuple[str, str]]) -> dict[str,
 def resolve_tensor_parallel_size(probe_jax: bool) -> int:
     """05's chip-count rule, hoisted out of the generate loop so metadata can record it.
 
-    Same outcome as 05's run_band: TPU_CHIPS wins whenever it is set;
-    otherwise the jax device count, and 4 when jax is unavailable. Dry runs
-    skip the jax probe so a laptop imports no accelerator stack, which means
-    a dry run's value is the environment variable, not a measurement.
+    TPU_CHIPS wins whenever it is set, without importing jax; otherwise the jax
+    device count is probed (only when probe_jax is true), falling back to 4 when
+    jax is unavailable. Dry runs and torchtpu runs skip the jax probe: on a
+    TorchTPU VM vllm-torchtpu bundles jax for Pallas kernels, so calling
+    jax.devices("tpu") in MainProcess seizes /dev/vfio/* before vllm-torchtpu
+    can spawn its one-process-per-chip PyTorch workers.
     """
-    chip_count = int(os.environ.get("TPU_CHIPS", "4"))
+    if "TPU_CHIPS" in os.environ:
+        return int(os.environ["TPU_CHIPS"])
+    chip_count = 4
     if probe_jax:
         try:
             import jax
 
             chip_count = len(jax.devices("tpu"))
         except Exception:
-            chip_count = int(os.environ.get("TPU_CHIPS", "4"))
-    return int(os.environ.get("TPU_CHIPS", str(chip_count)))
+            chip_count = 4
+    return chip_count
 
 
 def file_sha256(path: str | Path) -> str:
@@ -283,7 +287,7 @@ def main(args: argparse.Namespace) -> None:
         if args.dry_run
         else ("compile_only" if args.compile_only else ("eval_set" if args.eval_set else "benchmark"))
     )
-    tensor_parallel_size = resolve_tensor_parallel_size(probe_jax=not args.dry_run)
+    tensor_parallel_size = resolve_tensor_parallel_size(probe_jax=not args.dry_run and args.backend != "torchtpu")
     label_sources = _labels.summarize(records, staged=args.staged)
     metadata = {
         **_runner.build_run_metadata(args, ceilings, max_model_len, mode),

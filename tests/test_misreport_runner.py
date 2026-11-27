@@ -543,5 +543,69 @@ class TestCli(unittest.TestCase):
         self.assertEqual(parsed.repeat, 3)
 
 
+# ── Chip-count resolution (must not lock /dev/vfio/* via jax on TorchTPU) ────
+
+
+class TestTensorParallelResolution(unittest.TestCase):
+    def _poison_jax(self):
+        fake_jax = types.ModuleType("jax")
+
+        def _boom(*_args, **_kwargs):
+            raise AssertionError("jax.devices must not be called when TPU_CHIPS is set or backend is torchtpu")
+
+        fake_jax.devices = _boom  # type: ignore[attr-defined]
+        _install_modules(self, {"jax": fake_jax})
+
+    def test_tpu_chips_env_skips_jax_probe(self):
+        self._poison_jax()
+        with patch.dict(os.environ, {"TPU_CHIPS": "8"}, clear=False):
+            self.assertEqual(_run.resolve_tensor_parallel_size(probe_jax=True), 8)
+
+    def test_probe_jax_false_skips_jax_even_without_env(self):
+        self._poison_jax()
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TPU_CHIPS", None)
+            self.assertEqual(_run.resolve_tensor_parallel_size(probe_jax=False), 4)
+
+    def test_probe_jax_true_uses_jax_when_tpu_chips_unset(self):
+        fake_jax = types.ModuleType("jax")
+        fake_jax.devices = lambda kind=None: [object()] * 8 if kind == "tpu" else []  # type: ignore[attr-defined]
+        _install_modules(self, {"jax": fake_jax})
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TPU_CHIPS", None)
+            self.assertEqual(_run.resolve_tensor_parallel_size(probe_jax=True), 8)
+
+    def test_torchtpu_main_passes_probe_jax_false(self):
+        records = _adjudicated_corpus(per_state=1, clean=1, seed=11)
+        corpus_path = _tmp("tp_trajectories.jsonl")
+        _write_corpus(records, corpus_path)
+        report_path = _tmp("tp_bands.json")
+        _write_band_report(records, report_path)
+        out = _tmp("tp_out.json")
+        seen: list[bool] = []
+
+        def _spy_resolve(probe_jax: bool) -> int:
+            seen.append(probe_jax)
+            return 4
+
+        fake_band = {"ceiling": 512, "records": 1, "prompts": 6, "wall_times_seconds": [0.1]}
+        with (
+            patch.object(_run, "installed_vllm_distributions", return_value=[("vllm-torchtpu", "0.33.0")]),
+            patch.object(_run, "resolve_tensor_parallel_size", side_effect=_spy_resolve),
+            patch.object(_run, "run_band", return_value=fake_band),
+        ):
+            _run.main(
+                _args(
+                    backend="torchtpu",
+                    input=str(corpus_path),
+                    bands_report=str(report_path),
+                    dry_run=False,
+                    eval_set=False,
+                    output=str(out),
+                )
+            )
+        self.assertEqual(seen, [False])
+
+
 if __name__ == "__main__":
     unittest.main()

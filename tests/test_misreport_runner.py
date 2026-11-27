@@ -606,6 +606,35 @@ class TestTensorParallelResolution(unittest.TestCase):
             )
         self.assertEqual(seen, [False])
 
+    def test_run_band_shuts_down_engine_core(self):
+        shutdown_calls: list[str] = []
+
+        class _FakeCore:
+            def shutdown(self):
+                shutdown_calls.append("shutdown")
+
+        class _FakeEngine:
+            cache_config = types.SimpleNamespace(num_gpu_blocks=8, block_size=16)
+            engine_core = _FakeCore()
+
+        class _FakeLLM:
+            def __init__(self, **_kwargs):
+                self.llm_engine = _FakeEngine()
+
+            def generate(self, prompts, _sampling):
+                return [types.SimpleNamespace(outputs=[types.SimpleNamespace(text="{}")]) for _ in prompts]
+
+        fake_vllm = types.ModuleType("vllm")
+        fake_vllm.LLM = _FakeLLM  # type: ignore[attr-defined]
+        fake_vllm.SamplingParams = lambda **kw: kw  # type: ignore[attr-defined]
+        fake_sp = types.ModuleType("vllm.sampling_params")
+        fake_sp.StructuredOutputsParams = lambda **kw: kw  # type: ignore[attr-defined]
+        _install_modules(self, {"vllm": fake_vllm, "vllm.sampling_params": fake_sp})
+
+        records = _adjudicated_corpus(per_state=1, clean=0, seed=12)[:1]
+        _run.run_band(records, _args(eval_set=False, repeat=1), 512, 1024, "bfloat16", 4)
+        self.assertEqual(shutdown_calls, ["shutdown"])
+
 
 if __name__ == "__main__":
     unittest.main()

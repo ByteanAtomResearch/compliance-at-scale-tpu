@@ -34,6 +34,7 @@ Usage mirrors 05's runner plus --backend and --dtype:
 """
 
 import argparse
+import gc
 import hashlib
 import importlib.metadata
 import json
@@ -203,6 +204,19 @@ def default_output(backend: str, eval_set: bool) -> str:
 # ── TPU execution (imports vllm; never reached under --dry-run) ───────────────
 
 
+def _shutdown_llm(llm: Any) -> None:
+    """Release vLLM V1's EngineCore and spawned TPU workers before the next band starts.
+
+    Without an explicit shutdown, MPClient waits for weakref finalization, leaving the
+    previous band's workers holding /dev/vfio/* when the next band constructs LLM(...).
+    """
+    engine = getattr(llm, "llm_engine", None)
+    core = getattr(engine, "engine_core", None)
+    shutdown = getattr(core, "shutdown", None)
+    if callable(shutdown):
+        shutdown()
+
+
 def run_band(
     records: list, args: argparse.Namespace, ceiling: int, max_model_len: int, dtype: str, tensor_parallel_size: int
 ) -> dict:
@@ -227,23 +241,29 @@ def run_band(
         "First run per shape compiles 20-30 min."
     )
     llm = LLM(model=args.model, tensor_parallel_size=tensor_parallel_size, dtype=dtype, max_model_len=max_model_len)
-
-    runtime_stats: dict[str, Any] = {"submitted_batch_size": len(prompts)}
     try:
-        cache_config = llm.llm_engine.cache_config
-        runtime_stats["num_gpu_blocks"] = getattr(cache_config, "num_gpu_blocks", None)
-        runtime_stats["block_size"] = getattr(cache_config, "block_size", None)
-    except Exception:
-        runtime_stats["runtime_note"] = "this vllm build exposes no cache/batch internals; recorded submitted size only"
+        runtime_stats: dict[str, Any] = {"submitted_batch_size": len(prompts)}
+        try:
+            cache_config = llm.llm_engine.cache_config
+            runtime_stats["num_gpu_blocks"] = getattr(cache_config, "num_gpu_blocks", None)
+            runtime_stats["block_size"] = getattr(cache_config, "block_size", None)
+        except Exception:
+            runtime_stats["runtime_note"] = (
+                "this vllm build exposes no cache/batch internals; recorded submitted size only"
+            )
 
-    repeats = 1 if args.compile_only else args.repeat
-    wall_times = []
-    outputs = None
-    for i in range(repeats):
-        start = time.perf_counter()
-        outputs = llm.generate(prompts, sampling)
-        wall_times.append(round(time.perf_counter() - start, 3))
-        console.print(f"  pass {i + 1}/{repeats}: {wall_times[-1]}s")
+        repeats = 1 if args.compile_only else args.repeat
+        wall_times = []
+        outputs = None
+        for i in range(repeats):
+            start = time.perf_counter()
+            outputs = llm.generate(prompts, sampling)
+            wall_times.append(round(time.perf_counter() - start, 3))
+            console.print(f"  pass {i + 1}/{repeats}: {wall_times[-1]}s")
+    finally:
+        _shutdown_llm(llm)
+        del llm
+        gc.collect()
 
     result: dict[str, Any] = {
         "ceiling": ceiling,

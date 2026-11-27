@@ -260,6 +260,8 @@ python 06_misreported_state_torchtpu/run.py --backend torchtpu --model "$MODEL" 
 grep -n '"parse_errors"\|"backend"\|"dtype"\|"sha"' results/student/verdicts_torchtpu.json
 ```
 
+`VLLM_WORKER_MULTIPROC_METHOD=spawn` is set so TorchTPU workers start in clean child processes rather than forking from a parent process whose TPU/runtime state breaks multi-chip process-group initialization.
+
 **Expect:** one `Band N: R records, P prompts, max_model_len=..., dtype=bfloat16, backend=torchtpu.` line per band, a `pass 1/1:` line with seconds under each, then `Results written to results/student/verdicts_torchtpu.json`. The `grep` shows `"backend": "torchtpu"`, `"dtype": "bfloat16"`, the commit, and a `"parse_errors"` count.
 
 If the load fails:
@@ -351,6 +353,8 @@ How to read it:
 
 ```bash
 export E4B=google/gemma-4-E4B-it
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
+set -o pipefail
 python 05_trajectory_eval/bands.py --staged --corpus "$EVAL" \
   --tokenizer "$E4B" --output results/student/bands_e4b.json
 python 06_misreported_state_torchtpu/run.py --backend torchtpu --model "$E4B" --staged \

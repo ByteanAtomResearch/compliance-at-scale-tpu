@@ -132,10 +132,12 @@ python 05_trajectory_eval/batch_trajectory_eval.py --model "$MODEL" --staged \
 
 Expect: `Plan written to results/smoke_plan.json. No TPU run occurred.` with band lines that add up to 12 prompts.
 
-**A.7 `TPU` `HF_TOKEN`** Two records on TorchTPU, then the same two on JAX in the container.
+**A.7 `TPU` `HF_TOKEN`** Two records on TorchTPU, then the same two on JAX in the container. `VLLM_WORKER_MULTIPROC_METHOD=spawn` is set on the TorchTPU command so workers start in clean child processes rather than forking from parent TPU/runtime state (which breaks multi-chip process-group initialization).
 
 ```bash
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
 export VLLM_XLA_CACHE_PATH=~/xla_cache_torchtpu
+set -o pipefail
 python 05_trajectory_eval/batch_trajectory_eval.py --model "$MODEL" --staged \
   --input "$STAGED" --bands-report results/smoke_bands.json --limit 2 \
   --eval-set --output results/smoke_torchtpu.json 2>&1 | tee results/smoke_torchtpu.log
@@ -452,7 +454,8 @@ Expect: a 40-character revision and a 64-character digest, a `results/06_eval_co
 **G.3 `TPU` `HF_TOKEN`** The TorchTPU run. On a first session the restore exits 1 with `No cache archives`, which is fine. Pass the `--dtype` that Lab A settled on.
 
 ```bash
-export PART3_BUCKET=your-bucket VLLM_XLA_CACHE_PATH=~/xla_cache_torchtpu
+export PART3_BUCKET=your-bucket VLLM_XLA_CACHE_PATH=~/xla_cache_torchtpu VLLM_WORKER_MULTIPROC_METHOD=spawn
+set -o pipefail
 bash 06_misreported_state_torchtpu/xla_cache.sh restore torchtpu
 make misreport-run BACKEND=torchtpu ARGS="--dtype auto" 2>&1 | tee results/06_run_torchtpu.log
 bash 06_misreported_state_torchtpu/xla_cache.sh push torchtpu
@@ -589,7 +592,9 @@ python 05_trajectory_eval/batch_trajectory_eval.py --model "$MODEL" --staged \
   --input "$STAGED" --bands-report results/smoke_bands.json --limit 2 \
   --dry-run --output results/smoke_plan.json
 
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
 export VLLM_XLA_CACHE_PATH=~/xla_cache_torchtpu
+set -o pipefail
 python 05_trajectory_eval/batch_trajectory_eval.py --model "$MODEL" --staged \
   --input "$STAGED" --bands-report results/smoke_bands.json --limit 2 \
   --eval-set --output results/smoke_torchtpu.json 2>&1 | tee results/smoke_torchtpu.log
@@ -639,6 +644,7 @@ python 05_trajectory_eval/bands.py --corpus results/06_eval_corpus.jsonl \
   --tokenizer "$E4B" --output results/06_band_report_e4b.json
 
 # In the vllm-torchtpu venv:
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
 python 06_misreported_state_torchtpu/run.py --backend torchtpu --model "$E4B" \
   --input results/06_eval_corpus.jsonl --bands-report results/06_band_report_e4b.json \
   --eval-set --output results/06_verdicts_e4b_torchtpu.json
@@ -881,7 +887,8 @@ make misreport-bands
 Restore each backend's XLA cache if a previous session pushed one, run the eval set from each backend's own environment, push the cache before teardown:
 
 ```bash
-export PART3_BUCKET=<your bucket>
+export PART3_BUCKET=<your bucket> VLLM_WORKER_MULTIPROC_METHOD=spawn
+set -o pipefail
 bash 06_misreported_state_torchtpu/xla_cache.sh restore torchtpu
 make misreport-run BACKEND=torchtpu 2>&1 | tee results/06_run_torchtpu.log
 bash 06_misreported_state_torchtpu/xla_cache.sh push torchtpu

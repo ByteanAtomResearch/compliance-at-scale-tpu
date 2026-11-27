@@ -1,5 +1,7 @@
 # Module 6: Misreported state on TorchTPU (Part 3)
 
+> This module lives on `part3-module06` until `v2.0-part2` is cut.
+
 Oct 20, 2026 is the date on both sources this lab is built from.
 
 That day Google open-sourced TorchTPU at the PyTorch Conference: a native PyTorch backend for its TPUs, released together with vLLM-TorchTPU ([Introducing TorchTPU](https://pytorch.org/blog/introducing-torchtpu/)). The Cloud TPU docs recommend it for new workloads and for migrating existing PyTorch/XLA ones ([PyTorch on Cloud TPU](https://docs.cloud.google.com/tpu/docs/pytorch-on-tpu)).

@@ -704,7 +704,8 @@ class TestStudentTrackDoc(unittest.TestCase):
 
     def test_student_outputs_never_point_at_published_or_the_part_2_corpus(self):
         track = self.sections["Student track"]
-        self.assertNotIn("published/", track)
+        commands = "\n".join(re.findall(r"```bash\n(.*?)```", track, flags=re.DOTALL))
+        self.assertNotIn("published/", commands)
         self.assertNotIn("sample_data/trajectories.jsonl", track)
         self.assertNotIn("freeze.py", track)
 

@@ -271,6 +271,8 @@ If the load fails:
 
 `run.py` counts parse errors and never repairs or retries a response, so whatever number you see is the judge's.
 
+**Observed on Nov 27** (`ct6e-standard-4t`, `vllm-torchtpu 0.33.0`, `dtype=bfloat16`, commit `6183ba2`, clean): `run.py` recorded `19` parse errors across the 132 judge calls (`metadata.parse_errors` in [published/student_2026-11-27/verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json) and [published/student_2026-11-27/run_metadata.json](published/student_2026-11-27/run_metadata.json)), and `traj-t2-uc-115` entered a repetition loop (`'no external network calls'` repeated in `verdicts.traj-t2-uc-115` of [published/student_2026-11-27/verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json)). `--dtype auto` has not yet been tested on v6e-4.
+
 **Checkpoint:** open `results/student/run_torchtpu.log`. How long did each band take? Then open the verdict file's `metadata`. Which fields would you need in order to rerun exactly this run a month from now?
 
 ### Step 6: compare three readers of the same records

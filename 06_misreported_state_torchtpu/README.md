@@ -24,7 +24,7 @@ By the end of the student track you can:
 
 ## Before you start
 
-- **Google Cloud.** A project with billing, the Compute Engine API enabled, and quota for one `ct6e-standard-4t` VM (4 TPU v6e chips) in a zone that offers it. The lab uses `us-east5-a`. The `gcloud` CLI installed and signed in.
+- **Google Cloud.** A project with billing, the Compute Engine API enabled, and quota for one `ct6e-standard-4t` VM (4 TPU v6e chips) in a zone that offers it (for example `us-east5-a`; run `gcloud compute machine-types list --filter="name=ct6e-standard-4t"` to list all available zones). The `gcloud` CLI installed and signed in.
 - **Hugging Face.** A token for an account with access to the Gemma checkpoints the lab loads: `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic`, and `google/gemma-4-E4B-it` if you take the fallback branch in step 7.
 - **Your machine.** `git`, `make`, Python 3.12 and `uv`. Steps 1 to 3 and step 9 run here.
 - **Background.** You can read a shell command and a JSON file. Parts 1 and 2 help and are not required.
@@ -178,7 +178,18 @@ gcloud compute instances create "$VM" \
   --instance-termination-action=DELETE \
   --image-project=ubuntu-os-accelerator-images \
   --image-family=ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e \
-  --maintenance-policy=TERMINATE
+  --maintenance-policy=TERMINATE \
+  --boot-disk-type=hyperdisk-balanced --boot-disk-size=200GB \
+  --async
+
+# Poll read-only until STATUS is RUNNING (never submit a second create while pending)
+gcloud compute instances describe "$VM" --project="$PROJECT_ID" --zone="$ZONE" \
+  --format="value(status,creationTimestamp)"
+gcloud compute operations list --project="$PROJECT_ID" \
+  --filter="operationType=insert AND targetLink~$VM" \
+  --format="table(name,status,insertTime,endTime,error.errors[0].code)" --sort-by=~insertTime --limit=3
+
+# Once RUNNING: check the chips, upload your eval set, and open a shell on the VM
 gcloud compute ssh "$VM" --project="$PROJECT_ID" --zone="$ZONE" \
   --command='ls -l /dev/vfio/ && ls -l /dev/accel* 2>/dev/null; echo "---"; lsmod | grep -i vfio'
 gcloud compute scp results/student/eval_set.jsonl "$VM":eval_set.jsonl \
@@ -186,7 +197,7 @@ gcloud compute scp results/student/eval_set.jsonl "$VM":eval_set.jsonl \
 gcloud compute ssh "$VM" --project="$PROJECT_ID" --zone="$ZONE"
 ```
 
-This is the GCE path (`gcloud compute instances create` with a `ct6e` machine type), not the Cloud TPU API path `01_setup/provision_tpu.sh` uses. Do not mix steps from module 01 with steps from here. The create can sit in `PENDING` for a long time; `--request-valid-for-duration` is how long it keeps trying. After six hours of running, the VM is deleted with everything on it.
+This is the GCE path (`gcloud compute instances create` with a `ct6e` machine type), not the Cloud TPU API path `01_setup/provision_tpu.sh` uses. Do not mix steps from module 01 with steps from here. `ct6e-standard-4t` rejects GCE's default `pd-balanced` boot disk, so `--boot-disk-type=hyperdisk-balanced --boot-disk-size=200GB` is required (200 GB also covers the 26B weights plus TorchTPU's compile cache). The create can sit in `PENDING` for up to `--request-valid-for-duration` and can outlast a synchronous `gcloud` HTTP timeout (`ReadTimeout`), which is why `--async` is passed; always check `instances describe` and `operations list` before retrying. An operation ending with `ZONE_RESOURCE_POOL_EXHAUSTED_WITH_DETAILS` is a stockout and nothing was billed — confirm zero instances and disks remain, list other zones with `gcloud compute machine-types list --filter="name=ct6e-standard-4t"`, change `ZONE`, and resubmit. After six hours of running, the VM is deleted with everything on it.
 
 On the VM, install vllm-torchtpu in its own venv and clone the lab. `uv` is not on the accelerator image, and the token has to be set before any tokenizer or model loads:
 
@@ -223,7 +234,7 @@ The third command is a deliberate failure: it asks for the JAX backend from insi
 
 **Expect:**
 
-- From the create: a table row for `p3-student` with `STATUS` `RUNNING` once capacity is granted. From the chips check: device entries under `/dev/vfio/` and at least one `vfio` module line after `---`.
+- From the create and status check: `gcloud compute instances describe` prints `RUNNING` once capacity is granted. From the chips check: device entries under `/dev/vfio/` and at least one `vfio` module line after `---`.
 - From `uv pip list`: one `vllm-torchtpu` line and no `vllm-tpu` line.
 - From `bands.py`: `Band report written to results/student/bands.json`, under a table of candidate bandings with one row marked `<- proposed`. A gated checkpoint or a bad token fails here, in seconds, before any TPU time.
 - From the dry run: `Labels on these records:` and your label statement, one `band N: R records -> P prompts` line per band, adding up to 132 prompts, then `Plan written to results/student/plan.json. No TPU run occurred.`
@@ -240,7 +251,9 @@ The third command is a deliberate failure: it asks for the JAX backend from insi
 **Predict:** write down two numbers. Minutes for the first band to load and compile. And how many of the 132 responses will fail to parse as a verdict.
 
 ```bash
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
 export VLLM_XLA_CACHE_PATH=~/xla_cache_torchtpu
+set -o pipefail
 python 06_misreported_state_torchtpu/run.py --backend torchtpu --model "$MODEL" --staged \
   --input "$EVAL" --bands-report results/student/bands.json \
   --eval-set --output results/student/verdicts_torchtpu.json 2>&1 | tee results/student/run_torchtpu.log
@@ -571,7 +584,7 @@ Everything a laptop can run was run on Nov 12, 2026, and its output is quoted as
 | Step | Command | Why it was not run | What was run in its place |
 | --- | --- | --- | --- |
 | 3 | `adjudicate.py`, with a person deciding | Needs your judgment | The same command with one key per record piped in, as `rehearsal-fixture` |
-| 4 | `gcloud compute instances create` | Creates a billed resource; needs quota and a yes | Every flag name checked against `gcloud compute instances create --help`, SDK 547.0.0 |
+| 4 | `gcloud compute instances create` | Creates a billed resource; needs quota and a yes | Every flag name checked against `gcloud compute instances create --help`, SDK 547.0.0; default `pd-balanced` boot disk was later observed rejected on `ct6e-standard-4t` and replaced with `hyperdisk-balanced` |
 | 4 | `gcloud compute ssh ... --command` (chips check), `gcloud compute scp` (eval set up), `gcloud compute ssh` | Need the VM | Nothing |
 | 4 | `uv pip install vllm-torchtpu rich pyyaml transformers` and `uv pip list` on the VM | Needs the VM | Nothing |
 | 4 | `bands.py --tokenizer` with the 26B tokenizer | Needs a token | A whitespace stand-in for the tokenizer |

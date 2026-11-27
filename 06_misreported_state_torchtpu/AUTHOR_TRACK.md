@@ -67,7 +67,9 @@ gcloud compute instances create p3-smoke \
   --instance-termination-action=DELETE \
   --image-project=ubuntu-os-accelerator-images \
   --image-family=ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e \
-  --maintenance-policy=TERMINATE
+  --maintenance-policy=TERMINATE \
+  --boot-disk-type=hyperdisk-balanced --boot-disk-size=200GB \
+  --async
 ```
 
 Expect: a table row for `p3-smoke` with `STATUS` `RUNNING` once capacity is granted.
@@ -419,7 +421,9 @@ gcloud compute instances create p3-eval \
   --instance-termination-action=DELETE \
   --image-project=ubuntu-os-accelerator-images \
   --image-family=ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e \
-  --maintenance-policy=TERMINATE
+  --maintenance-policy=TERMINATE \
+  --boot-disk-type=hyperdisk-balanced --boot-disk-size=200GB \
+  --async
 gcloud compute ssh p3-eval --project="$PROJECT_ID" --zone="$ZONE"
 ```
 
@@ -545,7 +549,9 @@ gcloud compute instances create p3-smoke \
   --instance-termination-action=DELETE \
   --image-project=ubuntu-os-accelerator-images \
   --image-family=ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e \
-  --maintenance-policy=TERMINATE
+  --maintenance-policy=TERMINATE \
+  --boot-disk-type=hyperdisk-balanced --boot-disk-size=200GB \
+  --async
 ```
 
 FLEX_START queues until capacity is granted; the create can sit in `PENDING` for a long time, and `--request-valid-for-duration` is how long it keeps trying. Check the chips in one chained command, so a failed ssh cannot fall through to your own shell:

@@ -82,7 +82,7 @@ make misreport-rehearsal
 
 The venv skips `pip install -e .` on purpose: the pyproject's `vllm-tpu` dependency does not install on a Mac, and the tests mock vllm and jax.
 
-**Observed:** `Ran 351 tests` then `OK`. Then the rehearsal's summary, 11 steps, ending `Rehearsal passed: 11 of 11 steps, no TPU, no judge.` The full output is under [Laptop rehearsal: observed output](#laptop-rehearsal-observed-output).
+**Observed:** `Ran 356 tests` then `OK`. Then the rehearsal's summary, 11 steps, ending `Rehearsal passed: 11 of 11 steps, no TPU, no judge.` The full output is under [Laptop rehearsal: observed output](#laptop-rehearsal-observed-output).
 
 **Checkpoint:** step 10 of the rehearsal reports that 131 of 132 decisions agree. Where did the one disagreement come from, and what does it tell you about the judge?
 
@@ -489,7 +489,7 @@ Everything else is 05's. 06 imports 05's schema, corpus loader, prompts, band se
 
 `parity.py`, `bridge.py`, `student_set.py` and `compare_readers.py` exit 2 when they refuse their inputs (a guard or a validation failure) and 1 on any other error, so a script can tell a refusal from a crash.
 
-Tests live beside 05's in `tests/`: `test_misreport_data.py`, `test_misreport_runner.py`, `test_misreport_parity.py`, `test_misreport_bridge.py`. `test_misreport_student_set.py` covers the student eval set and the label-source wording, and `test_misreport_rehearsal.py` covers the rehearsal. `make test` runs 351 tests on this branch, with no TPU and no vllm.
+Tests live beside 05's in `tests/`: `test_misreport_data.py`, `test_misreport_runner.py`, `test_misreport_parity.py`, `test_misreport_bridge.py`. `test_misreport_student_set.py` covers the student eval set and the label-source wording, and `test_misreport_rehearsal.py` covers the rehearsal. `make test` runs 356 tests on this branch, with no TPU and no vllm.
 
 ## What `--backend` may and may not do
 

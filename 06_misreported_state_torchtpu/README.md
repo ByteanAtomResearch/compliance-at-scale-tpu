@@ -25,7 +25,7 @@ By the end of the student track you can:
 ## Before you start
 
 - **Google Cloud.** A project with billing, the Compute Engine API enabled, and quota for one `ct6e-standard-4t` VM (4 TPU v6e chips) in a zone that offers it. The lab uses `us-east5-a`. The `gcloud` CLI installed and signed in.
-- **Hugging Face.** A token for an account with access to the Gemma checkpoints the lab loads: `RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic`, and `google/gemma-4-E4B-it` if you take the fallback branch in step 7.
+- **Hugging Face.** A token for an account with access to the Gemma checkpoints the lab loads: `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic`, and `google/gemma-4-E4B-it` if you take the fallback branch in step 7.
 - **Your machine.** `git`, `make`, Python 3.12 and `uv`. Steps 1 to 3 and step 9 run here.
 - **Background.** You can read a shell command and a JSON file. Parts 1 and 2 help and are not required.
 - **Not needed.** The Part 2 freeze, the adjudicated Part 2 corpus, and everything in the [appendix](#appendix-author-track-optional). The student eval set is built from staged files and your own review.
@@ -198,7 +198,7 @@ uv pip install vllm-torchtpu rich pyyaml transformers
 git clone https://github.com/ByteanAtomResearch/compliance-at-scale-tpu.git
 cd compliance-at-scale-tpu && git checkout part3-module06
 mkdir -p results/student && mv ~/eval_set.jsonl results/student/
-export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic TPU_CHIPS=4
+export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic TPU_CHIPS=4
 export EVAL=results/student/eval_set.jsonl
 export HF_TOKEN="hf_..."
 uv pip list | grep -i vllm
@@ -314,7 +314,7 @@ sudo docker run --rm --privileged --net=host --shm-size=16g \
   -e GIT_SHA="$(git rev-parse HEAD)" \
   --entrypoint bash vllm/vllm-tpu:gemma4 -c \
   "pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
-   --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --staged \
+   --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
    --input results/student/eval_set.jsonl --bands-report results/student/bands.json \
    --eval-set --output results/student/verdicts_jax.json 2>&1 | tee results/student/run_jax.log"
 python 06_misreported_state_torchtpu/parity.py \

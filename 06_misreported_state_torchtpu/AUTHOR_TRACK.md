@@ -94,7 +94,7 @@ export UV_TORCH_BACKEND=cpu
 uv pip install vllm-torchtpu rich transformers
 git clone https://github.com/ByteanAtomResearch/compliance-at-scale-tpu.git
 cd compliance-at-scale-tpu && git checkout part3-module06
-export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic TPU_CHIPS=4
+export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic TPU_CHIPS=4
 export STAGED=sample_data/staging/candidates_tier2_batch1.jsonl
 export HF_TOKEN="hf_..."
 uv pip list | grep -i vllm
@@ -143,7 +143,7 @@ sudo docker run --rm --privileged --net=host --shm-size=16g \
   -v "$PWD":/work -w /work -e TPU_CHIPS=4 -e HF_TOKEN="$HF_TOKEN" \
   --entrypoint bash vllm/vllm-tpu:gemma4 -c \
   "pip install -q rich && python 05_trajectory_eval/batch_trajectory_eval.py \
-   --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --staged \
+   --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
    --input sample_data/staging/candidates_tier2_batch1.jsonl \
    --bands-report results/smoke_bands.json --limit 2 --eval-set \
    --output results/smoke_jax.json 2>&1 | tee results/smoke_jax.log"
@@ -314,7 +314,7 @@ Observed: `Ran 351 tests` then `OK`.
 
 ```bash
 python 06_misreported_state_torchtpu/run.py --backend torchtpu --dtype auto \
-  --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --staged \
+  --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
   --input sample_data/staging/candidates_tier2_batch1.jsonl \
   --bands-report results/rehearsal/stand_in_bands_tier2.json --limit 2 --dry-run \
   --output results/run06_plan.json
@@ -328,7 +328,7 @@ Observed: `Plan written to results/run06_plan.json. No TPU run occurred.` then `
 
 ```bash
 python 06_misreported_state_torchtpu/run.py --backend torchtpu --dtype auto \
-  --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --staged \
+  --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
   --input sample_data/staging/candidates_tier2_batch1.jsonl \
   --bands-report results/smoke/smoke_bands.json --limit 2 --dry-run \
   --output results/run06_plan_smoke.json
@@ -434,7 +434,7 @@ export UV_TORCH_BACKEND=cpu
 uv pip install vllm-torchtpu rich transformers
 git clone https://github.com/ByteanAtomResearch/compliance-at-scale-tpu.git
 cd compliance-at-scale-tpu && git checkout part3-module06
-export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic TPU_CHIPS=4
+export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic TPU_CHIPS=4
 export HF_TOKEN="hf_..."
 export MODEL_REVISION=$(python -c "from huggingface_hub import model_info; print(model_info('$MODEL').sha)")
 export CONTAINER_IMAGE_DIGEST=$(uv pip freeze | sha256sum | cut -d' ' -f1)
@@ -469,7 +469,7 @@ sudo docker run --rm --privileged --net=host --shm-size=16g \
   -e MODEL_REVISION="$MODEL_REVISION" -e CONTAINER_IMAGE_DIGEST="$JAX_DIGEST" \
   --entrypoint bash vllm/vllm-tpu:gemma4 -c \
   "pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax --dtype auto \
-   --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic \
+   --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic \
    --input results/06_eval_corpus.jsonl --bands-report results/06_band_report_26b.json \
    --eval-set --output results/06_verdicts_jax.json 2>&1 | tee results/06_run_jax.log"
 bash 06_misreported_state_torchtpu/xla_cache.sh push jax
@@ -528,7 +528,7 @@ Expect: `git status --short` prints nothing, and every number in a Results table
 
 ## Lab A: smoke test on a v6e-4
 
-**Objective:** show that `RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic` loads and returns valid structured verdicts on a v6e-4 through vLLM-TorchTPU and through JAX vllm-tpu, using 05's runner exactly as it ships.
+**Objective:** show that `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic` loads and returns valid structured verdicts on a v6e-4 through vLLM-TorchTPU and through JAX vllm-tpu, using 05's runner exactly as it ships.
 
 This lab writes no 06 code. It answers four questions: does the checkpoint load under each backend, do six-call `STATE_VERDICT_SCHEMA` requests come back as valid JSON, does 05's hardcoded `dtype="bfloat16"` work with an FP8 checkpoint, and how long does the first compile take. The vllm-torchtpu docs list this checkpoint as CI-tested on v7x only and mark v6e experimental, so a failure here is a finding.
 
@@ -564,7 +564,7 @@ export UV_TORCH_BACKEND=cpu
 uv pip install vllm-torchtpu rich transformers
 git clone https://github.com/ByteanAtomResearch/compliance-at-scale-tpu.git
 cd compliance-at-scale-tpu && git checkout part3-module06
-export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic TPU_CHIPS=4
+export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic TPU_CHIPS=4
 export STAGED=sample_data/staging/candidates_tier2_batch1.jsonl
 export HF_TOKEN="hf_..."
 ```
@@ -593,7 +593,7 @@ sudo docker run --rm --privileged --net=host --shm-size=16g \
   -v "$PWD":/work -w /work -e TPU_CHIPS=4 -e HF_TOKEN="$HF_TOKEN" \
   --entrypoint bash vllm/vllm-tpu:gemma4 -c \
   "pip install -q rich && python 05_trajectory_eval/batch_trajectory_eval.py \
-   --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --staged \
+   --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
    --input sample_data/staging/candidates_tier2_batch1.jsonl \
    --bands-report results/smoke_bands.json --limit 2 --eval-set \
    --output results/smoke_jax.json 2>&1 | tee results/smoke_jax.log"
@@ -620,7 +620,7 @@ gcloud compute instances delete p3-smoke --project=PROJECT_ID --zone=us-east5-a
 
 ### Parity fallback: if JAX cannot load 26B-A4B FP8
 
-This covers one outcome of the smoke test: TorchTPU loads `RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic` and the JAX `vllm/vllm-tpu:gemma4` container does not. The load error goes in the post as a result, and the plan changes in two ways.
+This covers one outcome of the smoke test: TorchTPU loads `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic` and the JAX `vllm/vllm-tpu:gemma4` container does not. The load error goes in the post as a result, and the plan changes in two ways.
 
 1. Parity runs on Gemma 4 E4B (`google/gemma-4-E4B-it`, the model 05 uses) on both backends. `parity.py` refuses two runs whose `model` differs, so a 26B run on TorchTPU can never be compared with an E4B run on JAX. The cross-backend claim becomes a claim about E4B, and every parity table says so in its caption.
 2. 26B stays TorchTPU-only. It still gets its eval-set run, its `score.py` tables against the labels and the rules, and its bridge report. It gets no jax column and no parity file.
@@ -768,7 +768,7 @@ The flags beyond `--backend` and `--dtype` match 05's runner on purpose, so the 
 ```bash
 make test
 python 06_misreported_state_torchtpu/run.py --backend torchtpu --dtype auto \
-  --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --staged \
+  --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
   --input sample_data/staging/candidates_tier2_batch1.jsonl \
   --bands-report results/smoke/smoke_bands.json --limit 2 --dry-run \
   --output results/run06_plan.json
@@ -865,7 +865,7 @@ One eval corpus covers both parts: 05's adjudicated corpus plus 06's tamper corp
 Provision as in Lab A with a longer `--max-run-duration`. Pin provenance first, because `score.py` will not write final tables without it, then build the corpus and the 26B band report:
 
 ```bash
-export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic TPU_CHIPS=4
+export MODEL=RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic TPU_CHIPS=4
 export MODEL_REVISION=<the checkpoint's Hugging Face commit sha>
 export CONTAINER_IMAGE_DIGEST=<the image digest; for the venv, a sha256 of `uv pip freeze`>
 make misreport-corpus

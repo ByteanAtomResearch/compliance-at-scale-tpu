@@ -81,7 +81,7 @@ def _perfect_judge(records) -> dict:
 def _meta(**over) -> dict:
     base = {
         "mode": "eval_set",
-        "model": "RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic",
+        "model": "RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic",
         "model_revision": "unpinned (record before publishing)",
         "container_image_digest": "unrecorded (set before publishing)",
         "sampling_params": {"temperature": 0.0, "top_p": 1.0, "max_tokens": 384},

@@ -69,7 +69,7 @@ bands: ## Emit corpus token distribution + band proposal (no TPU)
 	python 05_trajectory_eval/bands.py --corpus sample_data/trajectories.jsonl
 
 # ── Module 6: Misreported State on TorchTPU (Part 3) ───────
-MISREPORT_MODEL ?= RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic
+MISREPORT_MODEL ?= RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic
 MISREPORT_DIR   ?= 06_misreported_state_torchtpu
 STUDENT_DIR     ?= results/student
 BACKEND         ?=

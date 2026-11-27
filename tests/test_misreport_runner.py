@@ -149,7 +149,7 @@ def _args(**over) -> argparse.Namespace:
     base = dict(
         backend="torchtpu",
         dtype="bfloat16",
-        model="RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic",
+        model="RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic",
         input="unused.jsonl",
         staged=False,
         bands_report="unused.json",
@@ -379,7 +379,7 @@ class TestDryRun(unittest.TestCase):
         out05 = _tmp("plan05.json")
         _runner.main(
             argparse.Namespace(
-                model="RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic",
+                model="RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic",
                 input=str(self.corpus_path),
                 staged=False,
                 bands_report=str(self.report_path),

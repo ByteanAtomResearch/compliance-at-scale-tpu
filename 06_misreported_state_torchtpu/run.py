@@ -27,7 +27,7 @@ run knows whose labels they are scoring against.
 
 Usage mirrors 05's runner plus --backend and --dtype:
     python 06_misreported_state_torchtpu/run.py --backend torchtpu \
-        --model RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic --staged \
+        --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
         --input sample_data/staging/candidates_tier2_batch1.jsonl \
         --bands-report results/smoke_bands.json --limit 2 --dry-run \
         --output results/run06_plan.json
@@ -58,7 +58,7 @@ console = Console()
 BACKEND_DISTRIBUTIONS: dict[str, str] = {"jax": "vllm-tpu", "torchtpu": "vllm-torchtpu"}
 CUDA_DISTRIBUTION = "vllm"
 DTYPES: tuple[str, ...] = ("bfloat16", "auto")
-DEFAULT_MODEL = "RedHatAI/gemma-4-26B-A4B-it-FP8-Dynamic"
+DEFAULT_MODEL = "RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic"
 GIT_UNAVAILABLE = "unavailable (not a git checkout)"
 RUNNER_PATH = Path(__file__).resolve().relative_to(lab05.REPO_ROOT).as_posix()
 

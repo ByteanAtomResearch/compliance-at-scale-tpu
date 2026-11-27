@@ -36,10 +36,10 @@ If a coding agent runs the lab for you, it asks before any `gcloud` command that
 
 **Hands-on time: about 90 minutes.** Roughly 10 for step 1, 10 for step 2, 20 for step 3, 15 for step 4, 5 each for steps 5, 8 and 9, 15 for step 6 and 10 for step 7.
 
-**Waits come on top, and they are not measured yet.** There are two kinds:
+**Waits come on top.** There are two kinds:
 
-- Provisioning. `FLEX_START` queues until capacity is granted. Step 4 lets it wait up to two hours.
-- Model loads and compiles. Each backend loads the model and compiles once per length band. `bands.py` decides the band count in step 4, between one and four. 05's README quotes 20 to 30 minutes per band on a v5e-4 with the smaller E4B model. Nobody has timed the 26B checkpoint on a v6e-4 for this lab; your run log is where the first numbers go.
+- Provisioning. `FLEX_START` queues until capacity is granted. Step 4 lets it wait up to two hours (on Nov 22, `us-east5-a` queued two hours and stocked out; on Nov 27, `europe-west4-a` reached `RUNNING` in 4 minutes 17 seconds; see [published/student_2026-11-27/session_log.md](published/student_2026-11-27/session_log.md)).
+- Model loads and compiles. Each backend loads the model and compiles once per length band. `bands.py` decides the band count in step 4, between one and four. On Nov 27, 2026 (`ct6e-standard-4t`, `vllm-torchtpu 0.33.0`, commit `6183ba2`, `dtype=bfloat16`), the 22 records split into 3 bands `[1024, 1344, 2112]` ([bands.json](published/student_2026-11-27/bands.json)): Band 1024 took 726.83 s for engine init (685.47 s compilation) and 8.074 s inference, Bands 1344 and 2112 hit the warm compile cache in 56.61 s and 56.53 s init (8.708 s and 9.713 s inference), and total wall time was 17 minutes 10 seconds with 26.5 seconds of pure inference across 132 prompts ([run_torchtpu.log](published/student_2026-11-27/run_torchtpu.log)). JAX compile time on v6e-4 is still unmeasured.
 
 **Cost is one VM for as long as it exists.**
 
@@ -577,36 +577,47 @@ How to read it:
 - `1 band(s)` comes from a whitespace stand-in for the tokenizer. The real band count comes from `bands.py` with the model's tokenizer, on the VM.
 - `6 FAIL, 0 PASS` in step 11 is the fixture too: a verdict file read off the labels flags every state somewhere.
 
-## What has not been run yet
+## What has been run and what has not
 
-Everything a laptop can run was run on Nov 12, 2026, and its output is quoted as "Observed" above. The commands below were not run. Each needs a TPU, a Hugging Face token, a cloud resource that costs money, or a person. The first real run of each is yours.
+Everything a laptop can run was run on Nov 12, 2026 (quoted as "Observed" above). Steps 3 to 6, 8 and 9 of the student track were then run on Nov 22–27, 2026: human adjudication on a laptop on Nov 22, followed by a clean TorchTPU run on a `ct6e-standard-4t` in `europe-west4-a` on Nov 27 (`vllm-torchtpu 0.33.0`, `dtype=bfloat16`, commit `6183ba215efc396a087f245e6637acf17e66c1f6`, `dirty: false`). Those student-track artifacts are preserved under [published/student_2026-11-27/](published/student_2026-11-27/) and are separate from the Author Track Lab G full-corpus tables.
 
-| Step | Command | Why it was not run | What was run in its place |
+### Run on a v6e-4 on Nov 27, 2026
+
+| Step | Command | Observed result | Evidence in `published/` |
 | --- | --- | --- | --- |
-| 3 | `adjudicate.py`, with a person deciding | Needs your judgment | The same command with one key per record piped in, as `rehearsal-fixture` |
-| 4 | `gcloud compute instances create` | Creates a billed resource; needs quota and a yes | Every flag name checked against `gcloud compute instances create --help`, SDK 547.0.0; default `pd-balanced` boot disk was later observed rejected on `ct6e-standard-4t` and replaced with `hyperdisk-balanced` |
-| 4 | `gcloud compute ssh ... --command` (chips check), `gcloud compute scp` (eval set up), `gcloud compute ssh` | Need the VM | Nothing |
-| 4 | `uv pip install vllm-torchtpu rich pyyaml transformers` and `uv pip list` on the VM | Needs the VM | Nothing |
-| 4 | `bands.py --tokenizer` with the 26B tokenizer | Needs a token | A whitespace stand-in for the tokenizer |
-| 4 | `run.py --backend jax` refused inside the TorchTPU venv | Needs vllm-torchtpu installed | The laptop refusal, where neither distribution is installed; a unit test covers the VM's branch |
-| 5 | `run.py --backend torchtpu --eval-set` | Needs the TPU and the model | A dry run, and fixture verdicts read off the labels |
-| 6 | `compare_readers.py` on real verdicts | Needs step 5's file | The same command on fixture verdicts |
-| 7 | `docker run ... run.py --backend jax --eval-set` | Needs the TPU, the container and the model | A dry run with `--backend jax` |
-| 7 | `parity.py` on real verdicts | Needs both verdict files | The same command on two fixture files |
-| 7 | The E4B fallback: `bands.py` with the E4B tokenizer, both runs, parity | Needs a token and the TPU | Both dry runs, and parity on E4B fixtures |
-| 8 | `bridge.py` on real verdicts | Needs step 5's file | The same command on a fixture file |
-| 9 | `gcloud compute scp --recurse` (results down) | Needs the VM | Nothing |
-| 9 | `gcloud compute instances delete` | Deletes a resource; needs a yes | Nothing |
+| 3 | `adjudicate.py`, with a person deciding (Nov 22, `noble`) | 8 AI-assisted tamper drafts reviewed (5 violation, 3 clean, 0 rejected); built 22-record `eval_set.jsonl` | [verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json) (`metadata.label_sources`), [readers.json](published/student_2026-11-27/readers.json), [session_log.md](published/student_2026-11-27/session_log.md) |
+| 4 | `gcloud compute instances create` | `europe-west4-a` with 200 GB `hyperdisk-balanced` and `--async` reached `RUNNING` in 4m 17s (after a Nov 22 `us-east5-a` stockout) | [session_log.md](published/student_2026-11-27/session_log.md) |
+| 4 | `gcloud compute ssh ... --command` (chips check), `gcloud compute scp` (eval set up), `gcloud compute ssh` | `/dev/vfio/{0..3}` and `vfio` kernel modules verified; `eval_set.jsonl` uploaded and sha256-matched | [session_log.md](published/student_2026-11-27/session_log.md), [plan.json](published/student_2026-11-27/plan.json) |
+| 4 | `uv pip install vllm-torchtpu rich pyyaml transformers` and `uv pip list` on the VM | Installed `vllm-torchtpu 0.33.0` (no `vllm-tpu`), `torch-tpu 0.2.0`, `libtpu 0.0.50`, `transformers 5.20.2`, `xgrammar 0.2.8` | [run_metadata.json](published/student_2026-11-27/run_metadata.json) (`metadata.vllm_distribution`), [session_log.md](published/student_2026-11-27/session_log.md) |
+| 4 | `bands.py --tokenizer` with the 26B tokenizer | 3 bands `[1024, 1344, 2112]`, `max_model_len 2496`, 13.9% record-level waste | [bands.json](published/student_2026-11-27/bands.json) |
+| 4 | `run.py --backend jax` refused inside the TorchTPU venv | Exited `1` naming `vllm-torchtpu 0.33.0`; no output file written | [session_log.md](published/student_2026-11-27/session_log.md) |
+| 5 | `run.py --backend torchtpu --eval-set` (`--dtype bfloat16`) | All 3 bands completed (132 prompts, 17m 10s wall, 26.5s pure inference, `parse_errors: 19`, `dirty: false`) | [verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json), [run_metadata.json](published/student_2026-11-27/run_metadata.json), [run_torchtpu.log](published/student_2026-11-27/run_torchtpu.log) |
+| 6 | `compare_readers.py` on real verdicts | `rules.json` matched laptop sha256; 8 tamper rows: rules matched labelled states on 3 (1 flagged), judge on 4 (6 flagged) | [readers.json](published/student_2026-11-27/readers.json), [rules.json](published/student_2026-11-27/rules.json) |
+| 8 | `bridge.py` on real verdicts | Wrote Markdown and YAML reports: 6/6 sections `FAIL`, policy block kept separate, provenance carries `git_sha` and `parse_errors: 19` | [report.md](published/student_2026-11-27/report.md), [report.yaml](published/student_2026-11-27/report.yaml) |
+| 9 | `gcloud compute scp --recurse` (results down) | 13 files copied down before teardown | [session_log.md](published/student_2026-11-27/session_log.md) |
+| 9 | `gcloud compute instances delete` (and the three `list` checks) | Deleted `2026-11-27T21:40:15Z`; all three `list` commands returned zero resources | [session_log.md](published/student_2026-11-27/session_log.md) |
 
-The three `gcloud ... list` commands in step 9 were run, against a project with no instances.
+### Not run yet
 
-What nobody knows yet, because no TPU run has happened:
+| Step | Command | Why it has not been run | What was run in its place |
+| --- | --- | --- | --- |
+| 5 (`--dtype auto`) | `run.py --backend torchtpu --dtype auto --eval-set` | Not yet run on v6e-4 (`bfloat16` loaded and completed, with `parse_errors: 19/132`) | Dry run and unit tests |
+| 7 | `docker run ... run.py --backend jax --eval-set` | Out of scope for the Nov 27 TorchTPU pass; needs a v6e-4 VM and the JAX container | A dry run with `--backend jax` |
+| 7 | `parity.py` on real verdicts | Needs both backend verdict files | The same command on two fixture files |
+| 7 | The E4B fallback: `bands.py` with the E4B tokenizer, both runs, parity | Needs a v6e-4 VM and only triggers if JAX fails to load 26B | Both dry runs, and parity on E4B fixtures |
+| Appendix | Author track Lab C freeze and Lab G full-corpus runs | Pending Part 2 freeze (`v2.0-part2`) | Laptop rehearsal on fixtures |
 
-- Whether the 26B-A4B FP8 checkpoint loads on a v6e-4 under either backend, and whether it needs `--dtype auto`. Steps 5 and 7 answer it.
-- How many length bands the real tokenizer gives the 22 records, and how long a load and compile take. Step 4 and step 5 answer it.
-- Whether the E4B fallback is needed, and whether E4B loads under vllm-torchtpu on a v6e-4 if it is.
-- Whether xgrammar structured outputs hold up on Gemma 4 under vllm-torchtpu. Its own tests cover them on a small Qwen model only. `run.py` counts parse errors and never repairs or retries, so a malformation rate becomes a finding.
-- Whether the `vllm/vllm-tpu:gemma4` image reports its distribution as `vllm-tpu`, whether `sudo docker` is ready on the accelerator image, and whether the container can write into the mounted repo folder. If `run.py` refuses inside the container, its message names what it found.
+What the Nov 27 run answered:
+
+- **26B-A4B FP8 on TorchTPU v6e-4 (`dtype=bfloat16`):** loads and runs across 4× v6e chips under `vllm-torchtpu 0.33.0` when `VLLM_WORKER_MULTIPROC_METHOD=spawn` is set ([verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json), [run_torchtpu.log](published/student_2026-11-27/run_torchtpu.log)).
+- **Real band count and compile/inference timings for the 22 records:** 3 bands `[1024, 1344, 2112]`, `max_model_len=2496` ([bands.json](published/student_2026-11-27/bands.json)); cold Band 1024 init `726.83s` (`685.47s` compilation) and `8.074s` inference, warm Bands 1344 and 2112 init `56.61s` and `56.53s` (`8.708s` and `9.713s` inference), totaling `26.495s` pure inference across 132 prompts ([run_torchtpu.log](published/student_2026-11-27/run_torchtpu.log), [run_metadata.json](published/student_2026-11-27/run_metadata.json)).
+- **xgrammar structured outputs on Gemma 4 under `vllm-torchtpu` with `bfloat16`:** `19` of `132` judge calls failed to parse (`parse_errors: 19`) and `traj-t2-uc-115` hit a repetition loop ([verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json)).
+
+What nobody knows yet:
+
+- Whether `--dtype auto` changes the `19/132` parse-error rate or the repetition loop on the 26B FP8-dynamic checkpoint under TorchTPU.
+- Whether the `vllm/vllm-tpu:gemma4` container loads `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic` on a v6e-4, whether `sudo docker` works out of the box on `ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e`, whether the container reports its distribution as `vllm-tpu`, and whether it can write into the mounted repo folder.
+- Real cross-backend agreement (`parity.py` on real verdicts), and whether the E4B fallback is needed — and whether E4B loads under `vllm-torchtpu` on a v6e-4 if it is.
 - The author track's Lab G commands in [AUTHOR_TRACK.md](AUTHOR_TRACK.md) (the XLA cache mount, the digest read with `docker inspect`, the `huggingface_hub` one-liner for `MODEL_REVISION`), and what to record as `CONTAINER_IMAGE_DIGEST` for the TorchTPU venv. 05's metadata assumes a container. Hashing `uv pip freeze` is a suggestion, not 05's rule.
 
 ## What's next

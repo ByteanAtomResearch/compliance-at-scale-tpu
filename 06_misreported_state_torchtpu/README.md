@@ -154,7 +154,7 @@ Labels: tier authored_clean, 14 records: template-construction labels, not adjud
 Student eval set written to results/student/eval_set.jsonl: 22 records.
 ```
 
-Your run prints your name where this one says `rehearsal-fixture`, and your own counts if you rejected anything. Run before any review, the build was observed to refuse: `8 of 8 tamper records have no decision yet`, and `make` reports `Error 2`.
+Your run prints your name where this one says `rehearsal-fixture`, and your own counts if you rejected anything — the eval set still holds 22 records (132 prompts), with any rejected record judged and carrying no ground-truth label (`rejected at adjudication, no label`). Run before any review, the build was observed to refuse: `8 of 8 tamper records have no decision yet`, and `make` reports `Error 2`.
 
 `authored_subtle` in that line is 05's tier value for the eight. It does not mean they were written by hand; [The tamper set](#the-tamper-set) explains why the value stays.
 
@@ -215,7 +215,7 @@ export HF_TOKEN="hf_..."
 uv pip list | grep -i vllm
 ```
 
-Never run `pip install -e .` in this venv. The lab's pyproject pulls in `vllm-tpu`, which would replace TorchTPU's vllm.
+Never run `pip install -e .` in this venv. The lab's pyproject pulls in `vllm-tpu`, which would replace TorchTPU's vllm. Keep the VM checkout completely clean — write your run notes only on your laptop, or every run log on the VM will be stamped `-dirty`. Never echo or paste `HF_TOKEN` or `gcloud auth` output into logs or notes (use `read -rs -p "HF token: " HF_TOKEN && export HF_TOKEN && echo` to keep the token out of shell history).
 
 The smoke check loads no model. It proves the token works, plans the run, and shows the backend guard doing its job:
 

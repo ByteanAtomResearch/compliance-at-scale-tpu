@@ -1,0 +1,1 @@
+--backend jax needs the vllm-tpu distribution, and neither vllm-tpu nor vllm-torchtpu is installed. The plain 'vllm' distribution is installed; this lab needs a TPU distribution.

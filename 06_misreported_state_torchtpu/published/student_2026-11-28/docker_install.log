@@ -1,0 +1,251 @@
+START_DOCKER_INSTALL=2026-11-28T00:04:20Z
+Hit:1 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy InRelease
+Get:2 http://security.ubuntu.com/ubuntu jammy-security InRelease [129 kB]
+Get:3 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates InRelease [128 kB]
+Get:4 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports InRelease [127 kB]
+Get:5 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/universe amd64 Packages [14.1 MB]
+Get:6 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/universe Translation-en [5652 kB]
+Get:7 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/universe amd64 c-n-f Metadata [286 kB]
+Get:8 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/multiverse amd64 Packages [217 kB]
+Get:9 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/multiverse Translation-en [112 kB]
+Get:10 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/multiverse amd64 c-n-f Metadata [8372 B]
+Get:11 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/main amd64 Packages [4025 kB]
+Get:12 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/main Translation-en [590 kB]
+Get:13 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/universe amd64 Packages [1292 kB]
+Get:14 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/universe Translation-en [327 kB]
+Get:15 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/universe amd64 c-n-f Metadata [30.8 kB]
+Get:16 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/multiverse amd64 Packages [86.1 kB]
+Get:17 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/multiverse Translation-en [16.5 kB]
+Get:18 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/multiverse amd64 c-n-f Metadata [756 B]
+Get:19 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/main amd64 Packages [70.2 kB]
+Get:20 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/main Translation-en [11.4 kB]
+Get:21 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/main amd64 c-n-f Metadata [412 B]
+Get:22 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/restricted amd64 c-n-f Metadata [116 B]
+Get:23 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/universe amd64 Packages [30.8 kB]
+Get:24 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/universe Translation-en [16.9 kB]
+Get:25 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/universe amd64 c-n-f Metadata [676 B]
+Get:26 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-backports/multiverse amd64 c-n-f Metadata [116 B]
+Get:27 http://security.ubuntu.com/ubuntu jammy-security/main amd64 Packages [3754 kB]
+Get:28 http://security.ubuntu.com/ubuntu jammy-security/main Translation-en [523 kB]
+Get:29 http://security.ubuntu.com/ubuntu jammy-security/restricted amd64 Packages [6659 kB]
+Get:30 http://security.ubuntu.com/ubuntu jammy-security/restricted Translation-en [1283 kB]
+Get:31 http://security.ubuntu.com/ubuntu jammy-security/universe amd64 Packages [1060 kB]
+Get:32 http://security.ubuntu.com/ubuntu jammy-security/universe Translation-en [239 kB]
+Get:33 http://security.ubuntu.com/ubuntu jammy-security/universe amd64 c-n-f Metadata [23.2 kB]
+Get:34 http://security.ubuntu.com/ubuntu jammy-security/multiverse amd64 Packages [79.6 kB]
+Get:35 http://security.ubuntu.com/ubuntu jammy-security/multiverse Translation-en [13.6 kB]
+Get:36 http://security.ubuntu.com/ubuntu jammy-security/multiverse amd64 c-n-f Metadata [544 B]
+Fetched 40.9 MB in 4s (11.6 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  bridge-utils containerd dns-root-data dnsmasq-base pigz runc ubuntu-fan
+Suggested packages:
+  ifupdown aufs-tools cgroupfs-mount | cgroup-lite debootstrap docker-buildx
+  docker-compose-v2 docker-doc rinse zfs-fuse | zfsutils
+The following NEW packages will be installed:
+  bridge-utils containerd dns-root-data dnsmasq-base docker.io pigz runc
+  ubuntu-fan
+0 upgraded, 8 newly installed, 0 to remove and 15 not upgraded.
+Need to get 74.0 MB of archives.
+After this operation, 279 MB of additional disk space will be used.
+Get:1 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/universe amd64 pigz amd64 2.6-1 [63.6 kB]
+Get:2 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/main amd64 bridge-utils amd64 1.7-1ubuntu3 [34.4 kB]
+Get:3 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/main amd64 runc amd64 1.3.4-0ubuntu1~22.04.1 [9569 kB]
+Get:4 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/main amd64 containerd amd64 2.2.1-0ubuntu1~22.04.2 [28.3 MB]
+Get:5 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/main amd64 dns-root-data all 2024071801~ubuntu0.22.04.1 [6132 B]
+Get:6 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/main amd64 dnsmasq-base amd64 2.91-0ubuntu0.22.04.2 [379 kB]
+Get:7 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy-updates/universe amd64 docker.io amd64 29.1.3-0ubuntu3~22.04.2 [35.7 MB]
+Get:8 http://europe-west4.gce.archive.ubuntu.com/ubuntu jammy/universe amd64 ubuntu-fan all 0.12.16 [35.2 kB]
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+dpkg-preconfigure: unable to re-open stdin: 
+Fetched 74.0 MB in 2s (43.6 MB/s)
+Selecting previously unselected package pigz.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 66888 files and directories currently installed.)
+Preparing to unpack .../0-pigz_2.6-1_amd64.deb ...
+Unpacking pigz (2.6-1) ...
+Selecting previously unselected package bridge-utils.
+Preparing to unpack .../1-bridge-utils_1.7-1ubuntu3_amd64.deb ...
+Unpacking bridge-utils (1.7-1ubuntu3) ...
+Selecting previously unselected package runc.
+Preparing to unpack .../2-runc_1.3.4-0ubuntu1~22.04.1_amd64.deb ...
+Unpacking runc (1.3.4-0ubuntu1~22.04.1) ...
+Selecting previously unselected package containerd.
+Preparing to unpack .../3-containerd_2.2.1-0ubuntu1~22.04.2_amd64.deb ...
+Unpacking containerd (2.2.1-0ubuntu1~22.04.2) ...
+Selecting previously unselected package dns-root-data.
+Preparing to unpack .../4-dns-root-data_2024071801~ubuntu0.22.04.1_all.deb ...
+Unpacking dns-root-data (2024071801~ubuntu0.22.04.1) ...
+Selecting previously unselected package dnsmasq-base.
+Preparing to unpack .../5-dnsmasq-base_2.91-0ubuntu0.22.04.2_amd64.deb ...
+Unpacking dnsmasq-base (2.91-0ubuntu0.22.04.2) ...
+Selecting previously unselected package docker.io.
+Preparing to unpack .../6-docker.io_29.1.3-0ubuntu3~22.04.2_amd64.deb ...
+Unpacking docker.io (29.1.3-0ubuntu3~22.04.2) ...
+Selecting previously unselected package ubuntu-fan.
+Preparing to unpack .../7-ubuntu-fan_0.12.16_all.deb ...
+Unpacking ubuntu-fan (0.12.16) ...
+Setting up dnsmasq-base (2.91-0ubuntu0.22.04.2) ...
+Setting up runc (1.3.4-0ubuntu1~22.04.1) ...
+Setting up dns-root-data (2024071801~ubuntu0.22.04.1) ...
+Setting up bridge-utils (1.7-1ubuntu3) ...
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+Setting up pigz (2.6-1) ...
+Setting up containerd (2.2.1-0ubuntu1~22.04.2) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/containerd.service → /lib/systemd/system/containerd.service.
+Setting up ubuntu-fan (0.12.16) ...
+Created symlink /etc/systemd/system/multi-user.target.wants/ubuntu-fan.service → /lib/systemd/system/ubuntu-fan.service.
+Setting up docker.io (29.1.3-0ubuntu3~22.04.2) ...
+debconf: unable to initialize frontend: Dialog
+debconf: (Dialog frontend will not work on a dumb terminal, an emacs shell buffer, or without a controlling terminal.)
+debconf: falling back to frontend: Readline
+Adding group `docker' (GID 121) ...
+Done.
+Created symlink /etc/systemd/system/multi-user.target.wants/docker.service → /lib/systemd/system/docker.service.
+Created symlink /etc/systemd/system/sockets.target.wants/docker.socket → /lib/systemd/system/docker.socket.
+Processing triggers for dbus (1.12.20-2ubuntu4.1) ...
+Processing triggers for man-db (2.10.2-1) ...
+
+Running kernel seems to be up-to-date.
+
+No services need to be restarted.
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Docker version 29.1.3, build 29.1.3-0ubuntu3~22.04.2
+ServerVersion=29.1.3 Driver=overlayfs
+gemma4: Pulling from vllm/vllm-tpu
+6db0909c4473: Pulling fs layer
+6b1149ec5518: Pulling fs layer
+b8923eeb88a2: Pulling fs layer
+fdc04d80a330: Pulling fs layer
+780102869bd1: Pulling fs layer
+df3a362e1759: Pulling fs layer
+848e9844b9c8: Pulling fs layer
+e54b64834eb2: Pulling fs layer
+16ff761eb5d0: Pulling fs layer
+087e312403c5: Pulling fs layer
+fc4dfe8eafce: Pulling fs layer
+29bde3eb56e7: Pulling fs layer
+fbdd7d6b001f: Pulling fs layer
+7137a50a26b8: Pulling fs layer
+c9291cb6cd05: Pulling fs layer
+2e822056e034: Pulling fs layer
+67ef331d3358: Pulling fs layer
+6022a808df72: Pulling fs layer
+10fae0e84a28: Pulling fs layer
+2561b90827ce: Pulling fs layer
+2b56ee72513f: Pulling fs layer
+6db0909c4473: Download complete
+df3a362e1759: Download complete
+848e9844b9c8: Download complete
+6022a808df72: Download complete
+c9291cb6cd05: Download complete
+7137a50a26b8: Download complete
+29bde3eb56e7: Download complete
+16ff761eb5d0: Download complete
+780102869bd1: Download complete
+67ef331d3358: Download complete
+2b56ee72513f: Download complete
+087e312403c5: Download complete
+6db0909c4473: Pull complete
+6022a808df72: Pull complete
+df3a362e1759: Pull complete
+848e9844b9c8: Pull complete
+fdc04d80a330: Download complete
+10fae0e84a28: Download complete
+2561b90827ce: Download complete
+2561b90827ce: Pull complete
+b8923eeb88a2: Download complete
+6b1149ec5518: Download complete
+fbdd7d6b001f: Download complete
+e54b64834eb2: Download complete
+e54b64834eb2: Pull complete
+2e822056e034: Download complete
+7137a50a26b8: Pull complete
+780102869bd1: Pull complete
+fdc04d80a330: Pull complete
+fc4dfe8eafce: Download complete
+c9291cb6cd05: Pull complete
+fc4dfe8eafce: Pull complete
+16ff761eb5d0: Pull complete
+2b56ee72513f: Pull complete
+fbdd7d6b001f: Pull complete
+b8923eeb88a2: Pull complete
+2e822056e034: Pull complete
+10fae0e84a28: Pull complete
+67ef331d3358: Pull complete
+087e312403c5: Pull complete
+6b1149ec5518: Pull complete
+29bde3eb56e7: Pull complete
+Digest: sha256:f4b0b00bb8cab913050fadc36f85c0e090cb4dacc5f66e1122d1fba7bf28c199
+Status: Downloaded newer image for vllm/vllm-tpu:gemma4
+docker.io/vllm/vllm-tpu:gemma4
+RepoDigest=vllm/vllm-tpu@sha256:f4b0b00bb8cab913050fadc36f85c0e090cb4dacc5f66e1122d1fba7bf28c199
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/root       194G  108G   87G  56% /
+/root/.cache/huggingface/hub/models--RedHatAI--gemma-4-26B-A4B-it-FP8-dynamic
+  File "<string>", line 1
+    import importlib.metadata as m; print(\x27vllm-tpu:\x27, m.version(\x27vllm-tpu\x27))
+                                           ^
+SyntaxError: unexpected character after line continuation character
+---CONTAINER_VLLM_DISTS---
+[('vllm', '0.17.2')]
+---DOCKER_CHECK_SHA256---
+bbe9bcb6adeb262874aab0ed3f42596a00e5348bbcb969d0aef7da3096b26700  results/student/docker_check.log
+---EXACT_JAX_DOCKER_CMD---
+sudo docker run --rm --privileged --net=host --shm-size=16g \
+  -v "$PWD":/work -w /work \
+  -v "$HOME/.cache/huggingface":/root/.cache/huggingface -e HF_HOME=/root/.cache/huggingface \
+  -e TPU_CHIPS=4 -e GIT_SHA="$(git rev-parse HEAD)" \
+  --entrypoint bash vllm/vllm-tpu:gemma4 -c \
+  "set -o pipefail && pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
+   --dtype bfloat16 --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
+   --input results/student/eval_set.jsonl --bands-report results/student/bands.json \
+   --eval-set --output results/student/verdicts_jax.json 2>&1 | tee results/student/run_jax.log"
+---EXACT_JAX_DOCKER_CMD_WITH_DIGEST---
+sudo docker run --rm --privileged --net=host --shm-size=16g \
+  -v "$PWD":/work -w /work \
+  -v "$HOME/.cache/huggingface":/root/.cache/huggingface -e HF_HOME=/root/.cache/huggingface \
+  -e TPU_CHIPS=4 -e GIT_SHA="$(git rev-parse HEAD)" \
+  -e CONTAINER_IMAGE_DIGEST="vllm/vllm-tpu@sha256:f4b0b00bb8cab913050fadc36f85c0e090cb4dacc5f66e1122d1fba7bf28c199" \
+  --entrypoint bash vllm/vllm-tpu:gemma4 -c \
+  "set -o pipefail && pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
+   --dtype bfloat16 --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
+   --input results/student/eval_set.jsonl --bands-report results/student/bands.json \
+   --eval-set --output results/student/verdicts_jax.json 2>&1 | tee results/student/run_jax.log"
+---EXACT_E4B_JAX_DOCKER_CMD---
+sudo docker run --rm --privileged --net=host --shm-size=16g \
+  -v "$PWD":/work -w /work \
+  -v "$HOME/.cache/huggingface":/root/.cache/huggingface -e HF_HOME=/root/.cache/huggingface \
+  -e TPU_CHIPS=4 -e GIT_SHA="$(git rev-parse HEAD)" \
+  -e CONTAINER_IMAGE_DIGEST="vllm/vllm-tpu@sha256:f4b0b00bb8cab913050fadc36f85c0e090cb4dacc5f66e1122d1fba7bf28c199" \
+  --entrypoint bash vllm/vllm-tpu:gemma4 -c \
+  "set -o pipefail && pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
+   --model google/gemma-4-E4B-it --staged \
+   --input results/student/eval_set.jsonl --bands-report results/student/bands_e4b.json \
+   --eval-set --output results/student/verdicts_e4b_jax.json 2>&1 | tee results/student/run_e4b_jax.log"
+---EXACT_26B_BF16_JAX_DOCKER_CMD---
+sudo docker run --rm --name jax_26b_bf16 --privileged --net=host --shm-size=16g \
+  -v "$PWD":/work -w /work \
+  -v "$HOME/.cache/huggingface":/root/.cache/huggingface -e HF_HOME=/root/.cache/huggingface \
+  -e TPU_CHIPS=4 -e GIT_SHA="$(git rev-parse HEAD)" \
+  -e MODEL_REVISION="4d7ae4984b7db7de8f8457170b3f1a419ee76d52" \
+  -e CONTAINER_IMAGE_DIGEST="vllm/vllm-tpu@sha256:f4b0b00bb8cab913050fadc36f85c0e090cb4dacc5f66e1122d1fba7bf28c199" \
+  --entrypoint bash vllm/vllm-tpu:gemma4 -c \
+  "set -o pipefail && pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
+   --dtype bfloat16 --model google/gemma-4-26B-A4B-it --staged \
+   --input results/student/eval_set.jsonl --bands-report results/student/bands_26b_bf16.json \
+   --eval-set --output results/student/verdicts_26b_bf16_jax.json 2>&1 | tee results/student/run_26b_bf16_jax.log"

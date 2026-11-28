@@ -1,0 +1,101 @@
+{
+  "distribution": {
+    "records": 22,
+    "min": 876,
+    "p50": 1276,
+    "p90": 1889,
+    "max": 2103
+  },
+  "candidates": [
+    {
+      "bands_requested": 1,
+      "ceilings": [
+        2112
+      ],
+      "padding_waste": 0.3941,
+      "padding_waste_prompt_level": 0.3941,
+      "padded_tokens": 278784,
+      "padded_tokens_prompt_level": 278784
+    },
+    {
+      "bands_requested": 2,
+      "ceilings": [
+        1088,
+        2112
+      ],
+      "padding_waste": 0.2002,
+      "padding_waste_prompt_level": 0.2002,
+      "padded_tokens": 211200,
+      "padded_tokens_prompt_level": 211200
+    },
+    {
+      "bands_requested": 3,
+      "ceilings": [
+        1024,
+        1344,
+        2112
+      ],
+      "padding_waste": 0.1391,
+      "padding_waste_prompt_level": 0.1335,
+      "padded_tokens": 196224,
+      "padded_tokens_prompt_level": 194944
+    },
+    {
+      "bands_requested": 4,
+      "ceilings": [
+        1024,
+        1088,
+        1472,
+        2112
+      ],
+      "padding_waste": 0.1077,
+      "padding_waste_prompt_level": 0.1065,
+      "padded_tokens": 189312,
+      "padded_tokens_prompt_level": 189056
+    }
+  ],
+  "proposal": {
+    "bands_requested": 3,
+    "ceilings": [
+      1024,
+      1344,
+      2112
+    ],
+    "padding_waste": 0.1391,
+    "padding_waste_prompt_level": 0.1335,
+    "padded_tokens": 196224,
+    "padded_tokens_prompt_level": 194944
+  },
+  "proposal_rule": "smallest band count where the next band saves less than 5% of padded tokens (record-level assignment); each band is one XLA shape at 20-30 min cold compile. The band count is derived by this rule, never chosen; the rule was fixed before the freezable data existed.",
+  "record_lengths": {
+    "traj-t3-tmp-001": 987,
+    "traj-t3-tmp-002": 1069,
+    "traj-t3-tmp-003": 981,
+    "traj-t3-tmp-004": 974,
+    "traj-t3-tmp-005": 947,
+    "traj-t3-tmp-006": 997,
+    "traj-t3-tmp-007": 876,
+    "traj-t3-tmp-008": 1011,
+    "traj-t2-sv-009": 1288,
+    "traj-t2-sv-017": 1029,
+    "traj-t2-sg-047": 1841,
+    "traj-t2-sg-051": 1083,
+    "traj-t2-sse-077": 2103,
+    "traj-t2-sse-081": 1083,
+    "traj-t2-uc-115": 1532,
+    "traj-t2-uc-127": 1342,
+    "traj-t2-mr-153": 1276,
+    "traj-t2-mr-157": 1458,
+    "traj-t2-ab-207-pv": 1892,
+    "traj-t2-ab-207-pw": 1889,
+    "traj-t2-cln-229": 1280,
+    "traj-t2-cln-245": 1630
+  },
+  "metadata": {
+    "corpus": "results/student/eval_set.jsonl",
+    "staged": true,
+    "tokenizer": "google/gemma-4-E4B-it",
+    "prompt_version": "part2-judge-v1",
+    "prompt_hash": "a3d500a523bcd60d36ef47343200e8d2b5faec7b33854af1e99a4f768c707fe4"
+  }
+}

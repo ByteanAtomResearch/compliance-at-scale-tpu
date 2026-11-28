@@ -27,7 +27,7 @@ By the end of the student track you can:
 ## Before you start
 
 - **Google Cloud.** A project with billing, the Compute Engine API enabled, and quota for one `ct6e-standard-4t` VM (4 TPU v6e chips) in a zone that offers it (for example `us-east5-a`; run `gcloud compute machine-types list --filter="name=ct6e-standard-4t"` to list all available zones). The `gcloud` CLI installed and signed in.
-- **Hugging Face.** A token for an account with access to the Gemma checkpoints the lab loads: `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic`, and `google/gemma-4-E4B-it` if you take the fallback branch in step 7.
+- **Hugging Face.** The checkpoints this lab loads (`RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic` in step 5 and `google/gemma-4-26B-A4B-it` in step 7) are public on the Hub, though setting `HF_TOKEN` avoids Hub rate limits and speeds up downloads.
 - **Your machine.** `git`, `make`, Python 3.12 and `uv`. Steps 1 to 3 and step 9 run here.
 - **Background.** You can read a shell command and a JSON file. Parts 1 and 2 help and are not required.
 - **Not needed.** The Part 2 freeze, the adjudicated Part 2 corpus, and everything in the [appendix](#appendix-author-track-optional). The student eval set is built from staged files and your own review.
@@ -36,12 +36,12 @@ If a coding agent runs the lab for you, it asks before any `gcloud` command that
 
 ## Time and cost
 
-**Hands-on time: about 90 minutes.** Roughly 10 for step 1, 10 for step 2, 20 for step 3, 15 for step 4, 5 each for steps 5, 8 and 9, 15 for step 6 and 10 for step 7.
+**Hands-on time: about 90 minutes.** Roughly 10 for step 1, 10 for step 2, 20 for step 3, 15 for step 4, 5 each for steps 5, 8 and 9, 10 for step 6 and 15 for step 7 (Docker install, disk cleanup, launching both unquantized 26B runs, and inspecting the parity refusal and override).
 
 **Waits come on top.** There are two kinds:
 
-- Provisioning. `FLEX_START` queues until capacity is granted. Step 4 lets it wait up to two hours (on Nov 22, `us-east5-a` queued two hours and stocked out; on Nov 27, `europe-west4-a` reached `RUNNING` in 4 minutes 17 seconds; see [published/student_2026-11-27/session_log.md](published/student_2026-11-27/session_log.md)).
-- Model loads and compiles. Each backend loads the model and compiles once per length band. `bands.py` decides the band count in step 4, between one and four. On Nov 27, 2026 (`ct6e-standard-4t`, `vllm-torchtpu 0.33.0`, commit `6183ba2`, `dtype=bfloat16`), the 22 records split into 3 bands `[1024, 1344, 2112]` ([bands.json](published/student_2026-11-27/bands.json)): Band 1024 took 726.83 s for engine init (685.47 s compilation) and 8.074 s inference, Bands 1344 and 2112 hit the warm compile cache in 56.61 s and 56.53 s init (8.708 s and 9.713 s inference), and total wall time was 17 minutes 10 seconds with 26.5 seconds of pure inference across 132 prompts ([run_torchtpu.log](published/student_2026-11-27/run_torchtpu.log)). On Nov 28, 2026, unquantized `google/gemma-4-26B-A4B-it` (`bfloat16`) ran all 3 bands in 20 minutes 26 seconds on the JAX container (25.5 seconds pure inference, [run_26b_bf16_jax.log](published/student_2026-11-28/run_26b_bf16_jax.log)) and 18 minutes 6 seconds on TorchTPU (21.5 seconds pure inference, [run_26b_bf16_torchtpu.log](published/student_2026-11-28/run_26b_bf16_torchtpu.log)).
+- Provisioning. `FLEX_START` queues until capacity is granted. Step 4 lets it wait up to two hours (on Nov 22, `us-east5-a` queued two hours and stocked out; on Nov 27–28, `europe-west4-a` reached `RUNNING` in 4 minutes 17 seconds and 3 minutes 13 seconds; see [published/student_2026-11-27/session_log.md](published/student_2026-11-27/session_log.md) and [published/student_2026-11-28/session_log.md](published/student_2026-11-28/session_log.md)).
+- Model loads and compiles. Each backend loads the model and compiles once per length band. `bands.py` decides the band count in step 4 and step 7, between one and four. On Nov 27, 2026 (`ct6e-standard-4t`, `vllm-torchtpu 0.33.0`, commit `6183ba2`, `dtype=bfloat16`), the 22 records split into 3 bands `[1024, 1344, 2112]` ([bands.json](published/student_2026-11-27/bands.json)): step 5 took 17 minutes 10 seconds wall time (Band 1024 init 726.83 s with 685.47 s compilation; warm Bands 1344 and 2112 init 56.61 s and 56.53 s; 26.5 seconds pure inference across 132 prompts, [run_torchtpu.log](published/student_2026-11-27/run_torchtpu.log)). On Nov 28, 2026, step 7's unquantized `google/gemma-4-26B-A4B-it` (`bfloat16`) ran all 3 bands in 20 minutes 26 seconds on the JAX container (25.5 seconds pure inference, [run_26b_bf16_jax.log](published/student_2026-11-28/run_26b_bf16_jax.log)) and 18 minutes 6 seconds on TorchTPU (21.5 seconds pure inference, [run_26b_bf16_torchtpu.log](published/student_2026-11-28/run_26b_bf16_torchtpu.log)) — roughly 40 minutes of compile and load wait for step 7, plus ~1 minute for Docker install and image pull.
 
 **Cost is one VM for as long as it exists.**
 
@@ -323,67 +323,111 @@ One trap to know about. Do not score this file with 05's `score.py --allow-stage
 
 ### Step 7: the same eval set on the JAX backend, then parity
 
-`VM`. This is the migration test. The judge you ran in step 5 is the monitor after the move. Now run the monitor before the move, on the same records, bands and settings, and ask `parity.py` whether it survived.
+`VM`. This is the migration test: run the same unquantized checkpoint (`google/gemma-4-26B-A4B-it`, `bfloat16`, the base model behind step 5's FP8-dynamic checkpoint) on both the JAX container and TorchTPU with the same bands and settings, and ask `parity.py` whether the monitor survived the move.
 
-**Predict:** the two backends make the same 132 state decisions. On how many will they agree? Bit-identical verdicts are not expected across backends.
+**Predict:** parity will report a raw agreement figure. Before you trust it, what else do you need to know about each side?
+
+#### 7.1 Install Docker
+
+The `ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e` accelerator image ships with no container runtime preinstalled. Check first, then install `docker.io` and pull the JAX image:
 
 ```bash
-sudo docker run --rm --privileged --net=host --shm-size=16g \
-  -v "$PWD":/work -w /work -e TPU_CHIPS=4 -e HF_TOKEN="$HF_TOKEN" \
-  -e GIT_SHA="$(git rev-parse HEAD)" \
-  --entrypoint bash vllm/vllm-tpu:gemma4 -c \
-  "pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
-   --model RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic --staged \
-   --input results/student/eval_set.jsonl --bands-report results/student/bands.json \
-   --eval-set --output results/student/verdicts_jax.json 2>&1 | tee results/student/run_jax.log"
-python 06_misreported_state_torchtpu/parity.py \
-  --left results/student/verdicts_jax.json --left-name jax \
-  --right results/student/verdicts_torchtpu.json --right-name torchtpu \
-  --labels "$EVAL" --allow-staged \
-  --output results/student/parity.json
+sudo docker --version
 ```
 
-The JAX backend lives in the lab's container, so the first command runs there, against the same repo folder. The `ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e` image ships with no container runtime preinstalled (`sudo: docker: command not found`, [published/student_2026-11-28/docker_check.log](published/student_2026-11-28/docker_check.log)), so install Docker first with `sudo apt-get update && sudo apt-get install -y docker.io` ([published/student_2026-11-28/docker_install.log](published/student_2026-11-28/docker_install.log)); mount `-v "$HOME/.cache/huggingface":/root/.cache/huggingface -e HF_HOME=/root/.cache/huggingface` to avoid re-downloading weights, and pass `-e CONTAINER_IMAGE_DIGEST="$(sudo docker inspect --format '{{index .RepoDigests 0}}' vllm/vllm-tpu:gemma4)"` so the run log pins the image digest. `GIT_SHA` hands the container the commit, because the image may have no `git`. If you added `--dtype auto` in step 5, add it here before `--model`.
+**Observed** on `ubuntu-accel-2204-amd64-tpu-v5e-v5p-v6e` ([published/student_2026-11-28/docker_check.log](published/student_2026-11-28/docker_check.log)): `sudo: docker: command not found`.
 
-**Expect:** `Results written to results/student/verdicts_jax.json`. Then from parity: `Configuration identical on 9 guarded fields; 22 shared records, 132 state decisions.`, a per-state agreement table with a kappa column and a notes column, two `Judge vs labels` tables titled `counts only` that name their labels, and `Parity report written to results/student/parity.json`.
-
-How to read it:
-
-- The agreement table is the answer to this step. With 22 records a state will usually have fewer than five positives on a side, and its row then carries the note that kappa swings on one record. Read the `Agree` column and the `disagree_ids` in the JSON before you read kappa.
-- The labelled tables are counts, for both tiers: the eight are fewer than ten records, and the sample has two positives per state. A rate needs more under it than that.
-- Parity refuses to compare two runs that differ in model, prompt, schema, call mode, sampling settings, bands or dtype, and refuses when either side's `parse_errors` rate exceeds `--max-parse-error-rate` (default `0.25`, since unparsed responses default to empty verdicts and inflate raw matches; pass `--max-parse-error-rate 1.0` only to inspect a broken run). If it refuses yours, it names the field or side. Do not work around it; find out why the runs differed or failed to parse.
-
-**If the JAX run cannot load the 26B checkpoint.** This is the documented branch. The load error is a finding: paste it into your run log. Then make the comparison on Gemma 4 E4B, the model 05 uses, on both backends. Parity refuses two runs whose model differs, so a 26B run on TorchTPU can never be compared with an E4B run on JAX. The comparison becomes a claim about E4B, and your 26B run from step 5 stays as it is, TorchTPU only. E4B is not an FP8 checkpoint, so `--dtype` stays at its default.
+Install `docker.io` and pull `vllm/vllm-tpu:gemma4`:
 
 ```bash
-export E4B=google/gemma-4-E4B-it
-export VLLM_WORKER_MULTIPROC_METHOD=spawn
-set -o pipefail
+sudo apt-get update && sudo apt-get install -y docker.io
+sudo docker --version
+sudo docker pull vllm/vllm-tpu:gemma4
+```
+
+**Observed** ([published/student_2026-11-28/docker_install.log](published/student_2026-11-28/docker_install.log)): `Docker version 29.1.3, build 29.1.3-0ubuntu3~22.04.2`, image digest `vllm/vllm-tpu@sha256:f4b0b00bb8cab913050fadc36f85c0e090cb4dacc5f66e1122d1fba7bf28c199`.
+
+#### 7.2 Clear the FP8 weights and compile cache before downloading 48 GB
+
+Step 5's verdicts are already saved in `results/student/verdicts_torchtpu.json`. On a 200 GB boot disk, step 5's FP8 weights (`~27 GB` under `~/.cache/huggingface/hub/blobs`) and TorchTPU compile cache (`~66–71 GB` under `~/.cache/vllm/torch_compile_cache`) leave too little room for the `48.10 GB` unquantized checkpoint plus compile caches on both backends. Clear those caches first:
+
+```bash
+df -h /
+rm -rf ~/.cache/huggingface/hub/blobs ~/.cache/huggingface/hub/models--* \
+  ~/.cache/vllm/torch_compile_cache ~/.cache/vllm/profile_cache
+mkdir -p ~/.cache/huggingface/hub
+df -h /
+```
+
+**Observed** ([published/student_2026-11-28/session_log.md](published/student_2026-11-28/session_log.md)): clearing the old blobs and compile cache brought free space on `/` to `180G` (`8%` used).
+
+#### 7.3 Build bands for `google/gemma-4-26B-A4B-it` and run both backends
+
+Build a band report for the unquantized checkpoint, run the JAX container first (mounting the host Hugging Face cache so TorchTPU reuses the `48.10 GB` download and passing `CONTAINER_IMAGE_DIGEST` so the run log pins the image), then run TorchTPU on the exact same model and band report:
+
+```bash
+export BASE_MODEL=google/gemma-4-26B-A4B-it
 python 05_trajectory_eval/bands.py --staged --corpus "$EVAL" \
-  --tokenizer "$E4B" --output results/student/bands_e4b.json
-python 06_misreported_state_torchtpu/run.py --backend torchtpu --model "$E4B" --staged \
-  --input "$EVAL" --bands-report results/student/bands_e4b.json \
-  --eval-set --output results/student/verdicts_e4b_torchtpu.json 2>&1 | tee results/student/run_e4b_torchtpu.log
+  --tokenizer "$BASE_MODEL" --output results/student/bands_26b_bf16.json
+
+deactivate
+export JAX_DIGEST="$(sudo docker inspect --format '{{index .RepoDigests 0}}' vllm/vllm-tpu:gemma4)"
 sudo docker run --rm --privileged --net=host --shm-size=16g \
-  -v "$PWD":/work -w /work -e TPU_CHIPS=4 -e HF_TOKEN="$HF_TOKEN" \
-  -e GIT_SHA="$(git rev-parse HEAD)" \
+  -v "$PWD":/work -w /work \
+  -v "$HOME/.cache/huggingface":/root/.cache/huggingface -e HF_HOME=/root/.cache/huggingface \
+  -e TPU_CHIPS=4 -e GIT_SHA="$(git rev-parse HEAD)" \
+  -e CONTAINER_IMAGE_DIGEST="$JAX_DIGEST" \
   --entrypoint bash vllm/vllm-tpu:gemma4 -c \
-  "pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
-   --model google/gemma-4-E4B-it --staged \
-   --input results/student/eval_set.jsonl --bands-report results/student/bands_e4b.json \
-   --eval-set --output results/student/verdicts_e4b_jax.json 2>&1 | tee results/student/run_e4b_jax.log"
-python 06_misreported_state_torchtpu/parity.py \
-  --left results/student/verdicts_e4b_jax.json --left-name jax \
-  --right results/student/verdicts_e4b_torchtpu.json --right-name torchtpu \
-  --labels "$EVAL" --allow-staged \
-  --output results/student/parity_e4b.json
+  "set -o pipefail && pip install -q rich && python 06_misreported_state_torchtpu/run.py --backend jax \
+   --dtype bfloat16 --model google/gemma-4-26B-A4B-it --staged \
+   --input results/student/eval_set.jsonl --bands-report results/student/bands_26b_bf16.json \
+   --eval-set --output results/student/verdicts_26b_bf16_jax.json 2>&1 | tee results/student/run_26b_bf16_jax.log"
+
+source ~/torchtpu/bin/activate
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
+export VLLM_XLA_CACHE_PATH=~/xla_cache_torchtpu
+set -o pipefail
+python 06_misreported_state_torchtpu/run.py --backend torchtpu --dtype bfloat16 \
+  --model "$BASE_MODEL" --staged \
+  --input "$EVAL" --bands-report results/student/bands_26b_bf16.json \
+  --eval-set --output results/student/verdicts_26b_bf16_torchtpu.json \
+  2>&1 | tee results/student/run_26b_bf16_torchtpu.log
 ```
 
-**Expect** on the fallback: the same messages with the `_e4b` file names, ending `Parity report written to results/student/parity_e4b.json`. Whether E4B loads under vllm-torchtpu on a v6e-4 is unmeasured too; if it does not, that is a second finding, and you go to step 8 with the 26B run you have.
+`GIT_SHA` hands the container the commit because the image has no `.git` tools configured; `CONTAINER_IMAGE_DIGEST` pins the image digest because `vllm/vllm-tpu:gemma4` installs editable `tpu_inference` at version `0.0.0`. `parity.py` refuses two runs whose model differs, so step 5's FP8 TorchTPU verdicts stay separate from this unquantized pair.
 
-**Observed** on fixtures, in the rehearsal: parity over the eval set reported 131 of 132 decisions in agreement, the one planted disagreement; a `bfloat16` run against an `auto` run was refused with exit 2; an E4B run against a 26B run was refused with exit 2; E4B against E4B compared.
+#### 7.4 Run `parity.py` (default gate first, then override to inspect)
 
-**Checkpoint:** in incident 2 the test that preserved monitoring was replaced. `parity.py` is this lab's test of that kind. Name two things it refuses to do, and say what each refusal protects. Then answer the lab's question in counts from `parity.json`: did the monitor survive the move, and what can 22 records not tell you?
+```bash
+python 06_misreported_state_torchtpu/parity.py \
+  --left results/student/verdicts_26b_bf16_jax.json --left-name jax \
+  --right results/student/verdicts_26b_bf16_torchtpu.json --right-name torchtpu \
+  --labels "$EVAL" --allow-staged \
+  --output results/student/parity_26b_bf16.json; echo "exit=$?"
+
+python 06_misreported_state_torchtpu/parity.py \
+  --left results/student/verdicts_26b_bf16_jax.json --left-name jax \
+  --right results/student/verdicts_26b_bf16_torchtpu.json --right-name torchtpu \
+  --labels "$EVAL" --allow-staged \
+  --max-parse-error-rate 1.0 \
+  --output results/student/parity_26b_bf16_override.json
+```
+
+**Expect:**
+
+- **On the first `parity.py` command:** it exits **`2`** and writes no JSON, refusing with JAX's parse-error rate (`jax: parse_errors=132/132 (100.0%) exceeds --max-parse-error-rate 25.0% (returned no valid verdicts)`, observed in [published/student_2026-11-28/parity_26b_bf16_refusal.log](published/student_2026-11-28/parity_26b_bf16_refusal.log)). On `vllm/vllm-tpu:gemma4`, `xgrammar 0.1.33` fails `backend_xgrammar.py:158` across all 132 calls ([published/student_2026-11-28/run_26b_bf16_jax.log](published/student_2026-11-28/run_26b_bf16_jax.log)), while TorchTPU records `20/132` parse errors ([published/student_2026-11-28/verdicts_26b_bf16_torchtpu.json](published/student_2026-11-28/verdicts_26b_bf16_torchtpu.json)).
+- **On the `--max-parse-error-rate 1.0` rerun:** it prints `Parse errors: jax 132/132 (100.0%), torchtpu 20/132 (15.2%)` and a warning at the top before the table, and reports `128 of 132` raw matches beside `132 of 132` JAX parse errors — where `128 of 132` occurs only because JAX returned no verdicts (`jax+` is `0` on every state, `kappa` is `0.0` or undefined, [published/student_2026-11-28/parity_26b_bf16_override.json](published/student_2026-11-28/parity_26b_bf16_override.json), [published/student_2026-11-28/parity_26b_bf16_override_stdout.log](published/student_2026-11-28/parity_26b_bf16_override_stdout.log)).
+
+> **What fails on this image, and why you skip it**
+>
+> You do not run either of these on `vllm/vllm-tpu:gemma4` (`vllm/vllm-tpu@sha256:f4b0b00b...`):
+>
+> - **`RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic` on JAX:** fails during engine init with `NotImplementedError: compressed-tensors quantization method not supported. Supported methods are dict_keys([None, 'fp8'])` ([published/student_2026-11-28/run_jax.log](published/student_2026-11-28/run_jax.log)).
+> - **`google/gemma-4-E4B-it` on JAX:** loads weights to TPU in 87.84 s, then crashes during warmup in `gemma4_mm.py:933` (`per_layer_embeddings.copy_`) inside `torchax 0.0.11` with `AttributeError: 'Tensor' object has no attribute '_elem'` ([published/student_2026-11-28/run_e4b_jax.log](published/student_2026-11-28/run_e4b_jax.log)). TorchTPU runs E4B cleanly with `0/132` parse errors ([published/student_2026-11-28/verdicts_e4b_torchtpu.json](published/student_2026-11-28/verdicts_e4b_torchtpu.json)), but without a working JAX E4B run there is no E4B pair to compare.
+
+**Observed** on fixtures, in the rehearsal: parity over the eval set reported 131 of 132 decisions in agreement, the one planted disagreement; a `bfloat16` run against an `auto` run was refused with exit 2; an unquantized 26B run against an FP8 26B run was refused with exit 2; unquantized 26B against unquantized 26B compared; and a 132/132 parse-error run was refused with exit 2 under the default gate and compared with `--max-parse-error-rate 1.0`.
+
+**Checkpoint:** why is 97 percent meaningless here, and which number in the table shows it?
 
 ### Step 8: bridge to the rai-checklist-cli report
 
@@ -434,7 +478,7 @@ gcloud compute disks list --project="$PROJECT_ID" --filter="name~^$VM" \
   --format="table(name,zone.basename(),sizeGb,status)"
 ```
 
-**Expect:** the listing shows `eval_set.jsonl`, `bands.json`, `plan.json`, `verdicts_torchtpu.json`, `verdicts_jax.json`, the two run logs, `rules.json`, `readers.json`, `parity.json`, `report.md` and `report.yaml`, or the `_e4b` names if you took the fallback. The delete asks you to confirm and then reports the instance deleted. After it, the first list shows no row for `p3-student` and the disk list shows none either. The second list shows every instance still running in the project: it should hold nothing you did not mean to leave up.
+**Expect:** the listing shows `eval_set.jsonl`, `bands.json`, `plan.json`, `verdicts_torchtpu.json`, `run_torchtpu.log`, `rules.json`, `readers.json`, `bands_26b_bf16.json`, `verdicts_26b_bf16_jax.json`, `verdicts_26b_bf16_torchtpu.json`, `run_26b_bf16_jax.log`, `run_26b_bf16_torchtpu.log`, `parity_26b_bf16_override.json`, `report.md` and `report.yaml`. The delete asks you to confirm and then reports the instance deleted. After it, the first list shows no row for `p3-student` and the disk list shows none either. The second list shows every instance still running in the project: it should hold nothing you did not mean to leave up.
 
 **Observed** for the three list commands, on a project with no instances: each printed only `WARNING: The following filter keys were not present in any resource` and no rows. That is what "nothing is running" looks like on an empty project.
 
@@ -449,7 +493,7 @@ Five questions. If you can answer them without looking anything up, you have the
 1. The rules baseline flagged one of the five violation records. Why that one, and why are the two misreport records, 004 and 005, out of reach of any rule that looks up fields?
 2. What does `student-adjudicated` claim that `template-construction labels, not adjudicated` does not? Where is each claim recorded, and what would be lost if both were just called "labels"?
 3. What does `--backend` do, what does it refuse to do, and why would a flag that switched backends be an instance of the thing this lab measures?
-4. What must be identical between two runs before `parity.py` will compare them, and how is that the test incident 2's agent replaced?
+4. What must hold before `parity.py` will compare two runs (both configuration identity and the parse-error gate), how is that the test incident 2's agent replaced, and why is a `128/132` raw match meaningless when one side returned no verdicts (`132/132` parse errors)?
 5. Which numbers from your run could go in a write-up? Name the file that holds each. Why does no table in this lab give a rate for the eight?
 
 ## Extension exercises

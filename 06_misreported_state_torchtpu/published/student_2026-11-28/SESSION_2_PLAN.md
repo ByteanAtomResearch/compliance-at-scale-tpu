@@ -1,7 +1,7 @@
 # Session 2 Plan: `--dtype auto`, JAX Container Parity, and Conditional E4B Fallback
 
-> **Status:** Prepared for review — **no cloud resources have been created**.
-> Per [AGENTS.md](../AGENTS.md) Rule 3, confirm before running any `gcloud` command that creates, starts, or deletes a VM or disk.
+> **Status:** Archived — historical pre-session plan executed on Nov 27–28, 2026 (including an added Stage (d) for unquantized `google/gemma-4-26B-A4B-it` on both backends). See [session_log.md](session_log.md) for what actually ran, the committed outputs in this directory, and VM teardown verification.
+> Per [AGENTS.md](../../../AGENTS.md) Rule 3, confirm before running any `gcloud` command that creates, starts, or deletes a VM or disk.
 >
 > **Goal:** Complete the two remaining unmeasured student-track items in a single 6-hour `ct6e-standard-4t` session:
 > 1. **(a)** Test Step 5 with `--dtype auto` on TorchTPU over the same 22-record student eval set (preserving Nov 27's `bfloat16` verdicts).
@@ -20,7 +20,7 @@ Try one `FLEX_START` request at a time in this order. Move to the next zone only
 
 | Priority | Zone | Region | Rationale (from Nov 23 quota recon + Nov 27 run) |
 | --- | --- | --- | --- |
-| 1 | `europe-west4-a` | `europe-west4` | Verified `RUNNING` in 4m 17s on Nov 27 ([session_log.md](published/student_2026-11-27/session_log.md)); high regional preemptible v6e quota (1,536 chips) and CT6E family quota (48 chips). |
+| 1 | `europe-west4-a` | `europe-west4` | Verified `RUNNING` in 4m 17s on Nov 27 ([session_log.md](../student_2026-11-27/session_log.md)); high regional preemptible v6e quota (1,536 chips) and CT6E family quota (48 chips). |
 | 2 | `us-east5-b` | `us-east5` | Alternate zone in `us-east5` (avoids `us-east5-a`, which stocked out for 2h 13m on Nov 22); 32 chips regional preemptible v6e quota. |
 | 3 | `southamerica-west1-a` | `southamerica-west1` | High regional preemptible v6e quota (1,536 chips) and CT6E family quota (48 chips). *(Optional US alternative with 1,536 preemptible chips: `us-west1-c`.)* |
 
@@ -131,7 +131,7 @@ sha256sum results/student/bands.json 06_misreported_state_torchtpu/published/stu
 
 ## Stage (a): Step 5 with `--dtype auto` on TorchTPU (`VM`)
 
-**Objective:** Measure whether `--dtype auto` on `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic` reduces or eliminates the `19/132` parse errors and `traj-t2-uc-115` repetition loop seen under `bfloat16` on Nov 27 ([verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json)). Output goes to `verdicts_torchtpu_auto.json` so the `bfloat16` baseline is preserved.
+**Objective:** Measure whether `--dtype auto` on `RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic` reduces or eliminates the `19/132` parse errors and `traj-t2-uc-115` repetition loop seen under `bfloat16` on Nov 27 ([verdicts_torchtpu.json](../student_2026-11-27/verdicts_torchtpu.json)). Output goes to `verdicts_torchtpu_auto.json` so the `bfloat16` baseline is preserved.
 
 **Expected wall time (from Nov 27 log):** **~20–25 minutes** on a fresh VM:
 - Weight download from Hugging Face (~3–5 min).
@@ -325,7 +325,7 @@ gcloud compute disks list --project="$PROJECT_ID" --filter="name~^$VM" \
 
 Do **not** change `run.py`'s CLI default (`bfloat16`, matching Module 05) or switch Step 5's command to `--dtype auto` unless **all three** evidence gates hold in committed files under `06_misreported_state_torchtpu/published/student_<date>/`:
 
-1. **Lower malformation rate:** `verdicts_torchtpu_auto.json` completes with `git.dirty: false` and records materially fewer `metadata.parse_errors` than Nov 27's `19/132` ([published/student_2026-11-27/verdicts_torchtpu.json](published/student_2026-11-27/verdicts_torchtpu.json)).
+1. **Lower malformation rate:** `verdicts_torchtpu_auto.json` completes with `git.dirty: false` and records materially fewer `metadata.parse_errors` than Nov 27's `19/132` ([../student_2026-11-27/verdicts_torchtpu.json](../student_2026-11-27/verdicts_torchtpu.json)).
 2. **No quality regression:** `verdicts.traj-t2-uc-115` no longer enters the `'no external network calls'` repetition loop, and `readers_auto.json` does not regress on the 8 student-adjudicated tamper records or 14 sample records.
 3. **Cross-backend consistency:** Either JAX also loads and runs 26B with `--dtype auto` (`parity.py` exits `0`), **or** JAX fails to load 26B regardless of dtype (making 26B TorchTPU-only while parity runs on E4B at `bfloat16`).
 

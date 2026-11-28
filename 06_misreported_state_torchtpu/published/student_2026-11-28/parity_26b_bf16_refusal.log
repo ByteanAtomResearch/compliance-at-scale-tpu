@@ -1,0 +1,4 @@
+refusing to compare: parse-error rate exceeds threshold (unparsed responses default to empty verdicts and inflate raw matches)
+  jax: parse_errors=132/132 (100.0%) exceeds --max-parse-error-rate 25.0% (returned no valid verdicts)
+Pass --max-parse-error-rate 1.0 to override for inspection.
+exit=2

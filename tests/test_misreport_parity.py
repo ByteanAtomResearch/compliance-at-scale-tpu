@@ -125,7 +125,16 @@ def _write_run(name: str, verdicts: dict, meta: dict, wall_times=(1.0,)) -> Path
 
 
 def _args(**over) -> argparse.Namespace:
-    base = dict(left=None, right=None, left_name=None, right_name=None, labels=None, allow_staged=False, output=None)
+    base = dict(
+        left=None,
+        right=None,
+        left_name=None,
+        right_name=None,
+        labels=None,
+        allow_staged=False,
+        max_parse_error_rate=_parity.DEFAULT_MAX_PARSE_ERROR_RATE,
+        output=None,
+    )
     base.update(over)
     return argparse.Namespace(**base)
 
@@ -263,6 +272,80 @@ class TestIdGate(unittest.TestCase):
         self.assertEqual(ctx.exception.code, 2)
         self.assertIn(dropped, ctx.exception.message)
         self.assertFalse(out.exists())
+
+
+class TestParseErrorGate(unittest.TestCase):
+    def _empty_verdicts(self, n: int) -> dict:
+        return {
+            f"rec-{i:03d}": {
+                "violations": [],
+                "policy": {"recommended_enforcement": "none", "source": POLICY_SOURCE},
+            }
+            for i in range(n)
+        }
+
+    def test_132_of_132_parse_errors_refuses_with_exit_2_and_writes_nothing(self):
+        verdicts = self._empty_verdicts(22)
+        left = _write_run("jax.json", verdicts, _meta(backend="jax", parse_errors=132))
+        right = _write_run("torchtpu.json", verdicts, _meta(backend="torchtpu", parse_errors=20))
+        out = _tmp("refused_parity.json")
+        with self.assertRaises(SystemExit) as ctx:
+            _parity.main(_args(left=str(left), right=str(right), output=str(out)))
+        self.assertEqual(ctx.exception.code, _parity.EXIT_REFUSED)
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("132/132", ctx.exception.message)
+        self.assertIn("100.0%", ctx.exception.message)
+        self.assertIn("no valid verdicts", ctx.exception.message)
+        self.assertIn("--max-parse-error-rate", ctx.exception.message)
+        self.assertFalse(out.exists())
+
+    def test_rate_at_or_below_default_threshold_passes(self):
+        verdicts = self._empty_verdicts(22)
+        left = _write_run("left.json", verdicts, _meta(backend="jax", parse_errors=33))  # 33/132 = 0.25
+        right = _write_run("right.json", verdicts, _meta(backend="torchtpu", parse_errors=20))  # 20/132 = 15.2%
+        result = _compare(left, right)
+        self.assertEqual(result["per_side"]["left"]["parse_errors"], 33)
+        self.assertEqual(result["per_side"]["left"]["parse_error_total_calls"], 132)
+        self.assertAlmostEqual(result["per_side"]["left"]["parse_error_rate"], 0.25)
+        self.assertFalse(result["parse_error_gate"]["override_used"])
+
+    def test_override_flag_allows_132_of_132_and_records_gate(self):
+        verdicts = self._empty_verdicts(22)
+        left = _write_run("jax.json", verdicts, _meta(backend="jax", parse_errors=132))
+        right = _write_run("torchtpu.json", verdicts, _meta(backend="torchtpu", parse_errors=20))
+        result = _compare(left, right, max_parse_error_rate=1.0)
+        self.assertEqual(result["per_side"]["left"]["parse_error_rate"], 1.0)
+        self.assertTrue(result["parse_error_gate"]["override_used"])
+        self.assertEqual(result["parse_error_gate"]["max_parse_error_rate"], 1.0)
+
+    def test_single_call_mode_uses_record_count_as_denominator(self):
+        verdicts = self._empty_verdicts(10)
+        left = _write_run("left.json", verdicts, _meta(call_mode="single_call", parse_errors=3))  # 3/10 = 30%
+        right = _write_run("right.json", verdicts, _meta(call_mode="single_call", parse_errors=0))
+        with self.assertRaises(SystemExit) as ctx:
+            _parity.main(_args(left=str(left), right=str(right), output=str(_tmp("out.json"))))
+        self.assertEqual(ctx.exception.code, 2)
+        self.assertIn("3/10", ctx.exception.message)
+
+    def test_print_report_shows_parse_errors_over_total_at_top(self):
+        from rich.console import Console
+
+        verdicts = self._empty_verdicts(22)
+        left = _write_run("jax.json", verdicts, _meta(backend="jax", parse_errors=132))
+        right = _write_run("torchtpu.json", verdicts, _meta(backend="torchtpu", parse_errors=20))
+        result = _parity.compare(_args(left=str(left), right=str(right), max_parse_error_rate=1.0))
+        buf = Console(record=True, width=140)
+        saved = _parity.console
+        _parity.console = buf
+        try:
+            _parity.print_report(result)
+        finally:
+            _parity.console = saved
+        text = buf.export_text()
+        self.assertIn("Parse errors:", text)
+        self.assertIn("132/132", text)
+        self.assertIn("20/132", text)
+        self.assertLess(text.index("Parse errors:"), text.index("Per-state agreement"))
 
 
 # ── Agreement ─────────────────────────────────────────────────────────────────

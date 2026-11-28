@@ -110,6 +110,7 @@ INFORMATIONAL: tuple[str, ...] = (
 )
 SMALL_SAMPLE_N = 10
 SPARSE_POSITIVES = 5
+DEFAULT_MAX_PARSE_ERROR_RATE = 0.25
 KAPPA_UNDEFINED_NOTE = "undefined: both runs unanimous for this state, so expected agreement is 1; read the counts"
 SMALL_SAMPLE_NOTE = f"fewer than {SMALL_SAMPLE_N} decisions: read the counts, not kappa"
 SPARSE_NOTE = f"a side has fewer than {SPARSE_POSITIVES} positives or negatives: kappa swings on one record"
@@ -162,6 +163,42 @@ def id_mismatches(left_verdicts: dict[str, Any], right_verdicts: dict[str, Any])
     if right_only:
         mismatches.append(f"{len(right_only)} record ids only in the right file: {right_only[:20]}")
     return mismatches
+
+
+def total_judge_calls(doc: dict[str, Any]) -> int:
+    """Total judge calls represented by a verdicts document (6 per record in six_call mode, 1 in single_call)."""
+    verdicts = doc.get("verdicts", {})
+    call_mode = doc.get("metadata", {}).get("call_mode", "six_call")
+    multiplier = len(_schema.VIOLATION_STATES) if call_mode == "six_call" else 1
+    return len(verdicts) * multiplier
+
+
+def parse_error_rate(parse_errors: int | None, total_calls: int) -> float | None:
+    if parse_errors is None or total_calls <= 0:
+        return None
+    return parse_errors / total_calls
+
+
+def parse_error_refusals(
+    left_name: str,
+    left_doc: dict[str, Any],
+    right_name: str,
+    right_doc: dict[str, Any],
+    max_rate: float,
+) -> list[str]:
+    """Refusal lines for any side whose parse_errors / total_calls exceeds max_rate."""
+    failures: list[str] = []
+    for name, doc in ((left_name, left_doc), (right_name, right_doc)):
+        parse_errors = doc.get("metadata", {}).get("parse_errors")
+        total = total_judge_calls(doc)
+        rate = parse_error_rate(parse_errors, total)
+        if rate is not None and rate > max_rate:
+            suffix = " (returned no valid verdicts)" if parse_errors is not None and parse_errors >= total else ""
+            failures.append(
+                f"{name}: parse_errors={parse_errors}/{total} ({rate:.1%}) "
+                f"exceeds --max-parse-error-rate {max_rate:.1%}{suffix}"
+            )
+    return failures
 
 
 def compared_metadata(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
@@ -266,11 +303,15 @@ def overall_agreement(per_state: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
 
 def side_summary(doc: dict[str, Any], records: list | None) -> dict[str, Any]:
-    """What one run says about itself. Nothing here is compared or gated."""
+    """What one run says about itself. Parse errors are gated separately by compare()."""
     metadata = doc.get("metadata", {})
     verdicts = doc.get("verdicts", {})
+    parse_errors = metadata.get("parse_errors")
+    total_calls = total_judge_calls(doc)
     return {
-        "parse_errors": metadata.get("parse_errors"),
+        "parse_errors": parse_errors,
+        "parse_error_total_calls": total_calls,
+        "parse_error_rate": parse_error_rate(parse_errors, total_calls),
         "sentinel_unlocalized": _score.sentinel_audit(verdicts),
         "malformation": _score.malformation_report(verdicts, records) if records is not None else None,
         "provenance_recorded": _score.provenance_recorded(metadata),
@@ -435,12 +476,41 @@ def _fmt_kappa(value: float | None) -> str:
     return "-" if value is None else f"{value:.3f}"
 
 
+def _fmt_parse_errors(name: str, summary: dict[str, Any]) -> str:
+    pe = summary.get("parse_errors")
+    total = summary.get("parse_error_total_calls")
+    rate = summary.get("parse_error_rate")
+    if pe is None:
+        return f"{name} unrecorded"
+    if total and rate is not None:
+        return f"{name} {pe}/{total} ({rate:.1%})"
+    return f"{name} {pe}"
+
+
 def print_report(result: dict[str, Any]) -> None:
     left_name, right_name = result["left"]["name"], result["right"]["name"]
     console.print(
         f"[bold]Configuration identical[/bold] on {len(REQUIRED_MATCH)} guarded fields; "
         f"{result['records']['n']} shared records, {result['overall']['decisions']} state decisions."
     )
+    gate = result.get("parse_error_gate", {})
+    gate_max = gate.get("max_parse_error_rate", DEFAULT_MAX_PARSE_ERROR_RATE)
+    gate_note = f"override active: <= {gate_max:.1%}" if gate.get("override_used") else f"gate: <= {gate_max:.1%}"
+    console.print(
+        f"[bold]Parse errors:[/bold] {_fmt_parse_errors(left_name, result['per_side']['left'])}, "
+        f"{_fmt_parse_errors(right_name, result['per_side']['right'])} ({gate_note})"
+    )
+    if gate.get("override_used"):
+        for side in ("left", "right"):
+            summary = result["per_side"][side]
+            rate = summary.get("parse_error_rate")
+            if rate is not None and rate > DEFAULT_MAX_PARSE_ERROR_RATE:
+                console.print(
+                    f"[yellow]WARNING: {result[side]['name']} parse_errors="
+                    f"{summary['parse_errors']}/{summary['parse_error_total_calls']} ({rate:.1%}) exceeded default "
+                    f"gate ({DEFAULT_MAX_PARSE_ERROR_RATE:.0%}); raw matches reflect empty/unparsed verdicts, not "
+                    "valid agreement.[/yellow]"
+                )
     table = Table(title=f"Per-state agreement: {left_name} vs {right_name}")
     for column in ("State", "n", "Agree", "Rate", "Wilson", "Kappa", f"{left_name}+", f"{right_name}+", "Notes"):
         table.add_column(column)
@@ -547,9 +617,22 @@ def compare(args: argparse.Namespace) -> dict[str, Any]:
     left_name = args.left_name or left_meta.get("backend") or "left"
     right_name = args.right_name or right_meta.get("backend") or "right"
 
+    max_parse_error_rate = getattr(args, "max_parse_error_rate", DEFAULT_MAX_PARSE_ERROR_RATE)
+    if not 0.0 <= max_parse_error_rate <= 1.0:
+        raise SystemExit(f"--max-parse-error-rate must be between 0.0 and 1.0, got {max_parse_error_rate}")
+
     mismatches = metadata_mismatches(left_meta, right_meta) + id_mismatches(left_verdicts, right_verdicts)
     if mismatches:
         refuse("refusing to compare: the two runs differ in more than the backend\n  " + "\n  ".join(mismatches))
+
+    parse_failures = parse_error_refusals(left_name, left_doc, right_name, right_doc, max_parse_error_rate)
+    if parse_failures:
+        refuse(
+            "refusing to compare: parse-error rate exceeds threshold "
+            "(unparsed responses default to empty verdicts and inflate raw matches)\n  "
+            + "\n  ".join(parse_failures)
+            + "\nPass --max-parse-error-rate 1.0 to override for inspection."
+        )
 
     records: list | None = None
     labels: dict[str, Any] | None = None
@@ -569,14 +652,19 @@ def compare(args: argparse.Namespace) -> dict[str, Any]:
         "left": {"name": left_name, "path": str(args.left)},
         "right": {"name": right_name, "path": str(args.right)},
         "compared_metadata": compared_metadata(left_meta, right_meta),
+        "parse_error_gate": {
+            "max_parse_error_rate": max_parse_error_rate,
+            "default_max_parse_error_rate": DEFAULT_MAX_PARSE_ERROR_RATE,
+            "override_used": max_parse_error_rate > DEFAULT_MAX_PARSE_ERROR_RATE,
+        },
         "records": {"n": len(left_verdicts), "ids_identical": True},
         "per_side": {"left": side_summary(left_doc, records), "right": side_summary(right_doc, records)},
         "agreement": per_state,
         "overall": overall_agreement(per_state),
         "labels": labels,
         "note": (
-            "configuration identity was verified before any number was computed; backend, git sha, "
-            "distribution, provenance and wall times are reported, never compared"
+            "configuration identity and parse-error rate were verified before any number was computed; backend, "
+            "git sha, distribution, provenance and wall times are reported, never compared"
         ),
     }
 
@@ -603,6 +691,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-staged",
         action="store_true",
         help="Accept a labels file that is not adjudicated throughout; the report says whose labels each tier used",
+    )
+    parser.add_argument(
+        "--max-parse-error-rate",
+        type=float,
+        default=DEFAULT_MAX_PARSE_ERROR_RATE,
+        help=(
+            "Refuse to compare (exit 2) when either side's parse_errors / total_calls exceeds this rate "
+            f"(default: {DEFAULT_MAX_PARSE_ERROR_RATE}; pass 1.0 to override for inspection)"
+        ),
     )
     parser.add_argument("--output", default=None, help="Where to write the parity JSON; nothing is written on refusal")
     return parser

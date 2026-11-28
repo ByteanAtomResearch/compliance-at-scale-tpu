@@ -55,8 +55,11 @@ _labels = lab05.sibling("labels")
 console = Console()
 
 # The import name is `vllm` for both; the distribution name tells them apart.
+# Source-built vllm/vllm-tpu:* Docker images install plain `vllm` plus editable
+# `tpu-inference` instead of the PyPI `vllm-tpu` meta-package.
 BACKEND_DISTRIBUTIONS: dict[str, str] = {"jax": "vllm-tpu", "torchtpu": "vllm-torchtpu"}
 CUDA_DISTRIBUTION = "vllm"
+JAX_PLUGIN_DISTRIBUTION = "tpu-inference"
 DTYPES: tuple[str, ...] = ("bfloat16", "auto")
 DEFAULT_MODEL = "RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic"
 GIT_UNAVAILABLE = "unavailable (not a git checkout)"
@@ -78,7 +81,7 @@ def installed_vllm_distributions() -> list[tuple[str, str]]:
     stack, and the guard has to run before the model is even named.
     """
     found: list[tuple[str, str]] = []
-    for dist in (*BACKEND_DISTRIBUTIONS.values(), CUDA_DISTRIBUTION):
+    for dist in (*BACKEND_DISTRIBUTIONS.values(), CUDA_DISTRIBUTION, JAX_PLUGIN_DISTRIBUTION):
         try:
             found.append((dist, importlib.metadata.version(dist)))
         except importlib.metadata.PackageNotFoundError:
@@ -93,27 +96,37 @@ def require_backend(backend: str, installed: list[tuple[str, str]]) -> dict[str,
     without touching importlib.metadata.
     """
     expected = BACKEND_DISTRIBUTIONS[backend]
-    tpu = [(name, version) for name, version in installed if name in BACKEND_DISTRIBUTIONS.values()]
+    by_name = dict(installed)
+    tpu: list[tuple[str, str, str]] = [
+        (b, dist, by_name[dist]) for b, dist in BACKEND_DISTRIBUTIONS.items() if dist in by_name
+    ]
+    if "vllm-tpu" not in by_name and CUDA_DISTRIBUTION in by_name and JAX_PLUGIN_DISTRIBUTION in by_name:
+        tpu.append(
+            (
+                "jax",
+                f"{CUDA_DISTRIBUTION}+{JAX_PLUGIN_DISTRIBUTION}",
+                f"{by_name[CUDA_DISTRIBUTION]}+{by_name[JAX_PLUGIN_DISTRIBUTION]}",
+            )
+        )
     if not tpu:
         hint = ""
-        if any(name == CUDA_DISTRIBUTION for name, _ in installed):
+        if CUDA_DISTRIBUTION in by_name:
             hint = f" The plain '{CUDA_DISTRIBUTION}' distribution is installed; this lab needs a TPU distribution."
         raise SystemExit(
             f"--backend {backend} needs the {expected} distribution, and neither "
             f"{' nor '.join(BACKEND_DISTRIBUTIONS.values())} is installed.{hint}"
         )
     if len(tpu) > 1:
-        names = ", ".join(f"{name} {version}" for name, version in tpu)
+        names = ", ".join(f"{name} {version}" for _, name, version in tpu)
         raise SystemExit(
             f"both TPU distributions are installed ({names}); the import name 'vllm' is ambiguous. "
             "One environment per backend."
         )
-    name, version = tpu[0]
-    if name != expected:
-        other = next(b for b, dist in BACKEND_DISTRIBUTIONS.items() if dist == name)
+    found_backend, name, version = tpu[0]
+    if found_backend != backend:
         raise SystemExit(
             f"--backend {backend} expects {expected}, but {name} {version} is installed. "
-            f"Pass --backend {other}, or run from the {expected} environment."
+            f"Pass --backend {found_backend}, or run from the {expected} environment."
         )
     return {"name": name, "version": version}
 

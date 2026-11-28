@@ -319,6 +319,29 @@ class TestBackendGuard(unittest.TestCase):
             _run.require_backend("jax", [("vllm-tpu", "1"), ("vllm-torchtpu", "2")])
         self.assertIn("both", str(ctx.exception))
 
+    def test_source_built_jax_container_vllm_plus_tpu_inference_satisfies_jax(self):
+        self.assertEqual(
+            _run.require_backend("jax", [("vllm", "0.17.2"), ("tpu-inference", "0.0.0")]),
+            {"name": "vllm+tpu-inference", "version": "0.17.2+0.0.0"},
+        )
+
+    def test_source_built_jax_container_refuses_torchtpu(self):
+        with self.assertRaises(SystemExit) as ctx:
+            _run.require_backend("torchtpu", [("vllm", "0.17.2"), ("tpu-inference", "0.0.0")])
+        message = str(ctx.exception)
+        self.assertIn("vllm+tpu-inference 0.17.2+0.0.0", message)
+        self.assertIn("--backend jax", message)
+
+    def test_source_built_jax_plus_torchtpu_refuses_as_ambiguous(self):
+        with self.assertRaises(SystemExit) as ctx:
+            _run.require_backend("jax", [("vllm-torchtpu", "0.33.0"), ("vllm", "0.17.2"), ("tpu-inference", "0.0.0")])
+        self.assertIn("both", str(ctx.exception))
+
+    def test_tpu_inference_alone_without_vllm_refuses(self):
+        with self.assertRaises(SystemExit) as ctx:
+            _run.require_backend("jax", [("tpu-inference", "0.0.0")])
+        self.assertIn("vllm-tpu", str(ctx.exception))
+
     def test_installed_distributions_reads_importlib_metadata(self):
         def fake_version(name):
             if name == "vllm-torchtpu":

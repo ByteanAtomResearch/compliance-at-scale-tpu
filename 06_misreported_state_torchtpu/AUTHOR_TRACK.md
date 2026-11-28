@@ -1,5 +1,7 @@
 # Module 6 appendix: the author track
 
+> **Note (Nov 27–28, 2026):** The JAX parity flow and E4B fallback described here predate the Nov 27–28 v6e-4 findings. On `vllm/vllm-tpu:gemma4`, the FP8 checkpoint does not load, E4B crashes at warmup, and the accelerator image has no container runtime until `docker.io` is installed. See [README Step 7](README.md#step-7-the-same-eval-set-on-the-jax-backend-then-parity) for the updated JAX parity path and [published/student_2026-11-28/session_log.md](published/student_2026-11-28/session_log.md) for the run evidence.
+
 **Optional. You do not need any of this for the student lab.** The student track in the [README](README.md) runs end to end on staged files and your own review of eight records. This appendix is the work that turns the module into published numbers, and it belongs to the repo's maintainer:
 
 - adjudicating the 60 tier-2 positives, the 14 policy pairs and the eight tamper records, as ground truth for the article (Lab C);
@@ -462,6 +464,8 @@ bash 06_misreported_state_torchtpu/xla_cache.sh push torchtpu
 ```
 
 Expect: `Results written to results/06_verdicts_torchtpu.json`, then `Pushed gs://your-bucket/part3/torchtpu/xla_cache_` and a timestamp.
+
+> **Note (Nov 27–28, 2026):** The JAX parity flow and E4B fallback described here predate the Nov 27–28 v6e-4 findings. On `vllm/vllm-tpu:gemma4`, the FP8 checkpoint does not load, E4B crashes at warmup, and the accelerator image has no container runtime until `docker.io` is installed. See [README Step 7](README.md#step-7-the-same-eval-set-on-the-jax-backend-then-parity) for the updated JAX parity path and [published/student_2026-11-28/session_log.md](published/student_2026-11-28/session_log.md) for the run evidence.
 
 **G.4 `TPU` `HF_TOKEN`** The JAX run, in the container. The digest is the image's, and the `--dtype` matches G.3, because parity refuses two runs whose dtype differs. Under the parity fallback, run the E4B commands from Lab A here in place of this block.
 

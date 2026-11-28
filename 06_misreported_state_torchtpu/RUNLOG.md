@@ -185,11 +185,11 @@ From this step:
 
 From this step:
 
-- Did JAX load the 26B checkpoint (yes or no)? If no, the error, pasted in full under Output:
-- Fallback branch taken (yes or no):
-- Minutes from the docker command to `Results written`:
-- Decisions that agree, of 132, and the `disagree_ids`:
-- Anything parity refused, and the field it named:
+- Output of `sudo docker --version` before and after `apt-get install -y docker.io`, and the pulled `vllm/vllm-tpu:gemma4` image digest:
+- Free disk on `/` before and after clearing the step 5 FP8 weights and compile cache:
+- Bands proposed by `bands.py` for `google/gemma-4-26B-A4B-it`, and their ceilings:
+- Minutes to `Results written` and `parse_errors` (of 132) on JAX (`verdicts_26b_bf16_jax.json`) and on TorchTPU (`verdicts_26b_bf16_torchtpu.json`):
+- Default `parity.py` exit code and refusal message (and, after rerunning with `--max-parse-error-rate 1.0`, the raw match count of 132 beside each side's `parse_errors` and `jax+` / `torchtpu+` positives):
 
 ## Step 8: bridge to the rai-checklist-cli report
 

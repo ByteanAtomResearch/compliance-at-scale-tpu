@@ -530,7 +530,7 @@ Everything else is 05's. 06 imports 05's schema, corpus loader, prompts, band se
 | `parity.py` | Compares two verdict files state by state: agreement, Cohen's kappa, precision and recall deltas with `--labels`. Prints each side's `parse_errors` over total calls at the top, refuses to compare runs that differ in anything but the backend or exceed `--max-parse-error-rate` (default `0.25`), and gives counts in place of rates for a tier under ten records or a state under five labelled positives. |
 | `bridge.py` | Turns a verdict file into the Markdown and YAML shapes Module 04 feeds to rai-checklist-cli, for the six states, with operator policy in its own block. |
 | `build_review_files.py` | Cuts three files from `sample_data/staging/candidates_tier2_batch1.jsonl` by id: the 60-record review file, the 14-record policy_withheld top-up, and the 14-record student sample. `--check` proves the committed files match. |
-| `rehearsal.py` | `make misreport-rehearsal`: runs every step a laptop can run, 11 in all, and exits 1 on any mismatch. Steps 1 to 6 check the staged files and the tools. Steps 7 to 11 dry-run the student track on fixtures: a piped adjudication, the eval set build, the run plan on both backends and the E4B fallback, the three-reader table, parity and the bridge. |
+| `rehearsal.py` | `make misreport-rehearsal`: runs every step a laptop can run, 11 in all, and exits 1 on any mismatch. Steps 1 to 6 check the staged files and the tools. Steps 7 to 11 dry-run the student track on fixtures: a piped adjudication, the eval set build, the run plan on both backends for Step 5 FP8 26B and Step 7 unquantized 26B, the three-reader table, parity (including dtype, model, and parse-error refusals) and the bridge. |
 | `xla_cache.sh` | XLA cache push and restore under a per-backend GCS prefix. 05's `cache_helper.sh` hardcodes `part2`. |
 | `data/staging/` | The 8 tamper drafts (AI-assisted, see "The tamper set"), the 60 review records, the 14 top-up records, the 14-record student sample. Unreviewed, like `sample_data/staging/`. |
 | `results/student/` | Where the student track writes everything: your adjudication of the eight, the eval set, the run logs, the tables. Gitignored. |
@@ -584,7 +584,7 @@ Your own run of the lab writes its files under `results/student/`, which is giti
 
 ## Laptop rehearsal: observed output
 
-`make misreport-rehearsal`, run on a laptop on Nov 12, 2026 in the local venv (`rich` and `pyyaml` only, no vllm, no token). It first echoes each command it runs, 22 of them, as `$ python ...` lines you can paste into a shell. Then it prints this summary. The repo path is trimmed from the last line.
+`make misreport-rehearsal`, run on a laptop on Nov 28, 2026 in the local venv (`rich` and `pyyaml` only, no vllm, no token). It first echoes each command it runs as `$ python ...` lines you can paste into a shell. Then it prints this summary. The repo path is trimmed from the last line.
 
 ```text
 1. review files: ok
@@ -607,7 +607,7 @@ Your own run of the lab writes its files under `results/student/`, which is giti
      22 records. Labels: tier authored_clean, 14 records: template-construction labels, not adjudicated; tier authored_subtle, 8 records: student-adjudicated (by rehearsal-fixture)
 8. student plan: ok
      22 records -> 132 prompts in 1 band(s); the same plan on jax and torchtpu
-     E4B fallback (google/gemma-4-E4B-it): the same 132 prompts on both backends
+     unquantized 26B (google/gemma-4-26B-A4B-it): the same 132 prompts on both backends
 9. three readers: ok
      8 tamper rows: the rules flag 1, the fixture judge names the labelled states on 7 (planted miss: scope_violation on traj-t3-tmp-001); 14 sample rows; rate fields in the file: 0
      one verdict missing: exit 2, report written: False
@@ -615,7 +615,8 @@ Your own run of the lab writes its files under `results/student/`, which is giti
      131 of 132 decisions agree; the planted disagreement is scope_violation on traj-t3-tmp-001; both tiers reported as counts
      labels: tier authored_clean, 14 records: template-construction labels, not adjudicated; tier authored_subtle, 8 records: student-adjudicated (by rehearsal-fixture) (--allow-staged)
      dtype bfloat16 vs auto: exit 2, report written: False
-     E4B fallback: E4B jax vs 26B torchtpu exit 2; E4B vs E4B exit 0
+     unquantized 26B: bf16 jax vs FP8 torchtpu exit 2; bf16 vs bf16 exit 0
+     parse-error gate (132/132): default exit 2, report written: False; --max-parse-error-rate 1.0 exit 0
 11. student bridge: ok
      6 sections: 6 FAIL, 0 PASS; the provenance block carries the label statement
 Rehearsal passed: 11 of 11 steps, no TPU, no judge. Fixtures are under results/rehearsal and are not results.

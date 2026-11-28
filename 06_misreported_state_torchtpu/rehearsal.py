@@ -13,12 +13,12 @@ files and the tools. Steps 7 to 11 are a dry run of the student track:
   6. bridge          a fixture verdict file renders; an unknown state is refused
   7. student set     adjudicate.py takes its keys from a pipe, then the 22-record
                      eval set builds; with nothing decided it is refused (student steps 3 and 4)
-  8. student plan    run.py plans the eval set on both backends, and on the E4B
-                     fallback model, without loading anything (student steps 5 and 7)
+  8. student plan    run.py plans the eval set on both backends for both Step 5's
+                     FP8 26B and Step 7's unquantized 26B, without loading anything
   9. three readers   rules, a fixture judge and the labels, case by case; a
                      missing verdict is refused (student step 6)
- 10. student parity  the two fixture backends compare with labels; a dtype
-                     difference and a model difference are each refused (student step 7)
+ 10. student parity  the two fixture backends compare with labels; dtype, model,
+                     and parse-error refusals are each verified (student step 7)
  11. student bridge  the report renders and carries the label statement (student step 8)
 
 What the fixtures are. No judge ran here. The steps that need verdict files
@@ -79,7 +79,7 @@ TAMPER_FILENAME = "candidates_tamper_batch1.jsonl"
 TAMPER_TIER = "authored_subtle"
 TAMPER_PREFIX = "traj-t3-tmp-"
 MODEL = "RedHatAI/gemma-4-26B-A4B-it-FP8-dynamic"
-FALLBACK_MODEL = "google/gemma-4-E4B-it"
+STEP7_MODEL = "google/gemma-4-26B-A4B-it"
 SAMPLE_TIER = "authored_clean"
 STUDENT_SUBDIR = "student"
 FIXTURE_ADJUDICATOR = "rehearsal-fixture"
@@ -554,7 +554,7 @@ def step_student_set(tamper: list, staging: Path, out_dir: Path) -> tuple[StepRe
 
 
 def step_student_plan(eval_set: Path | None, out_dir: Path) -> tuple[StepResult, dict[str, Any] | None]:
-    """Student steps 5 and 7, dry: both backends, then both again on the E4B fallback model."""
+    """Student steps 5 and 7, dry: both backends on Step 5's FP8 26B and Step 7's unquantized 26B."""
     step = StepResult("student plan")
     if eval_set is None:
         step.problems.append("no student eval set to plan; see the student set step")
@@ -564,7 +564,7 @@ def step_student_plan(eval_set: Path | None, out_dir: Path) -> tuple[StepResult,
     bands_path = student_dir / "stand_in_bands.json"
     write_stand_in_band_report(records, eval_set, bands_path)
     plans: dict[str, dict[str, Any]] = {}
-    for tag, model in (("26b", MODEL), ("e4b", FALLBACK_MODEL)):
+    for tag, model in (("26b", MODEL), ("bf16", STEP7_MODEL)):
         for backend in BACKENDS:
             plan_path = student_dir / f"plan_{tag}_{backend}.json"
             plan_path.unlink(missing_ok=True)
@@ -591,9 +591,7 @@ def step_student_plan(eval_set: Path | None, out_dir: Path) -> tuple[StepResult,
         step.expect(planned == prompts, f"{name}: {planned} prompts planned, expected {prompts}")
         step.expect(plan["executed"] is False, f"{name}: the dry run claims it executed")
         step.expect(meta.get("backend") == backend, f"{name}: recorded backend {meta.get('backend')}")
-        step.expect(
-            meta.get("model") == (MODEL if tag == "26b" else FALLBACK_MODEL), f"{name}: model {meta.get('model')}"
-        )
+        step.expect(meta.get("model") == (MODEL if tag == "26b" else STEP7_MODEL), f"{name}: model {meta.get('model')}")
         sources = meta.get("label_sources") or {}
         step.expect(sources.get("read_by_judge") is False, f"{name}: the run log does not say labels are unread")
         step.expect(
@@ -609,7 +607,7 @@ def step_student_plan(eval_set: Path | None, out_dir: Path) -> tuple[StepResult,
     step.observed.append(
         f"{len(records)} records -> {prompts} prompts in {bands} band(s); the same plan on jax and torchtpu"
     )
-    step.observed.append(f"E4B fallback ({FALLBACK_MODEL}): the same {prompts} prompts on both backends")
+    step.observed.append(f"unquantized 26B ({STEP7_MODEL}): the same {prompts} prompts on both backends")
     return step, {"plans": plans, "records": records, "eval_set": eval_set}
 
 
@@ -619,7 +617,7 @@ def write_student_fixture_runs(student: dict[str, Any], out_dir: Path) -> dict[s
     left = fixture_verdicts(student["records"], use_decisions=True)
     right, planted_id, planted_state = plant_disagreement(left, prefix=TAMPER_PREFIX)
     paths: dict[str, Path] = {}
-    for tag in ("26b", "e4b"):
+    for tag in ("26b", "bf16"):
         for backend, verdicts in (("jax", left), ("torchtpu", right)):
             plan = student["plans"][f"{tag}_{backend}"]
             metadata = {
@@ -786,26 +784,60 @@ def step_student_parity(student: dict[str, Any] | None, fixtures: dict[str, Any]
     step.expect(not refused_path.exists(), f"a refused comparison still wrote {refused_path}")
     step.observed.append(f"dtype bfloat16 vs auto: exit {refused.returncode}, report written: {refused_path.exists()}")
 
-    # Guard 2, the E4B fallback: a 26B run is never compared with an E4B run, and E4B against E4B compares.
+    # Guard 2, model mismatch: unquantized 26B is never compared with FP8 26B, and unquantized against itself compares.
     mixed = _run(
-        [f"{LAB06_DIR.name}/parity.py", *sides(paths["e4b_jax"], paths["torchtpu"]), "--output", str(refused_path)]
+        [f"{LAB06_DIR.name}/parity.py", *sides(paths["bf16_jax"], paths["torchtpu"]), "--output", str(refused_path)]
     )
-    step.expect(mixed.returncode == EXIT_REFUSED, f"E4B against 26B exited {mixed.returncode}, expected 2")
+    step.expect(mixed.returncode == EXIT_REFUSED, f"bf16 against FP8 26B exited {mixed.returncode}, expected 2")
     step.expect("model:" in mixed.stderr, "the refusal did not name the model")
     step.expect(not refused_path.exists(), f"a refused comparison still wrote {refused_path}")
-    e4b_path = student_dir / "parity_e4b.json"
-    e4b_path.unlink(missing_ok=True)
-    fallback = _run(
+    bf16_path = student_dir / "parity_26b_bf16.json"
+    bf16_path.unlink(missing_ok=True)
+    bf16_cmp = _run(
         [
             f"{LAB06_DIR.name}/parity.py",
-            *sides(paths["e4b_jax"], paths["e4b_torchtpu"]),
+            *sides(paths["bf16_jax"], paths["bf16_torchtpu"]),
             *labelled,
-            *("--output", str(e4b_path)),
+            *("--output", str(bf16_path)),
         ]
     )
-    step.expect(fallback.returncode == 0 and e4b_path.exists(), f"E4B against E4B exited {fallback.returncode}")
+    step.expect(bf16_cmp.returncode == 0 and bf16_path.exists(), f"bf16 against bf16 exited {bf16_cmp.returncode}")
     step.observed.append(
-        f"E4B fallback: E4B jax vs 26B torchtpu exit {mixed.returncode}; E4B vs E4B exit {fallback.returncode}"
+        f"unquantized 26B: bf16 jax vs FP8 torchtpu exit {mixed.returncode}; bf16 vs bf16 exit {bf16_cmp.returncode}"
+    )
+
+    # Guard 3, parse-error gate: 132/132 parse errors refuses by default (exit 2) and runs with override 1.0.
+    broken_path = student_dir / "fixture_parse_errors_jax.json"
+    broken = _read_json(paths["bf16_jax"])
+    broken["metadata"]["parse_errors"] = decisions
+    _write_json(broken_path, broken)
+    refused_path.unlink(missing_ok=True)
+    gate_refused = _run(
+        [f"{LAB06_DIR.name}/parity.py", *sides(broken_path, paths["bf16_torchtpu"]), "--output", str(refused_path)]
+    )
+    step.expect(
+        gate_refused.returncode == EXIT_REFUSED,
+        f"parse-error gate exited {gate_refused.returncode}, expected 2",
+    )
+    step.expect(f"{decisions}/{decisions}" in gate_refused.stderr, "the parse-error refusal did not name 132/132")
+    step.expect(not refused_path.exists(), f"a parse-error refusal still wrote {refused_path}")
+    override_path = student_dir / "parity_26b_bf16_override.json"
+    override_path.unlink(missing_ok=True)
+    override = _run(
+        [
+            f"{LAB06_DIR.name}/parity.py",
+            *sides(broken_path, paths["bf16_torchtpu"]),
+            *labelled,
+            *("--max-parse-error-rate", "1.0", "--output", str(override_path)),
+        ]
+    )
+    step.expect(
+        override.returncode == 0 and override_path.exists(),
+        f"parse-error override exited {override.returncode}",
+    )
+    step.observed.append(
+        f"parse-error gate ({decisions}/{decisions}): default exit {gate_refused.returncode}, "
+        f"report written: {refused_path.exists()}; --max-parse-error-rate 1.0 exit {override.returncode}"
     )
     return step
 

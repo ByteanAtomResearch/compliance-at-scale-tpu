@@ -135,16 +135,16 @@ class TestStudentTrackDryRun(unittest.TestCase):
         self.assertNotEqual(self.student.resolve(), (_ROOT / "results" / "student").resolve())
         self.assertEqual(_rehearsal.DEFAULT_OUT_DIR, _ROOT / "results" / "rehearsal")
 
-    def test_both_backends_and_the_fallback_model_plan_132_prompts(self):
-        for name in ("plan_26b_jax.json", "plan_26b_torchtpu.json", "plan_e4b_jax.json", "plan_e4b_torchtpu.json"):
+    def test_both_backends_and_the_step7_model_plan_132_prompts(self):
+        for name in ("plan_26b_jax.json", "plan_26b_torchtpu.json", "plan_bf16_jax.json", "plan_bf16_torchtpu.json"):
             plan = self._json(name)
             self.assertFalse(plan["executed"], name)
             self.assertEqual(sum(entry["prompts"] for entry in plan["plan"]), 132, name)
-        self.assertEqual(self._json("plan_e4b_jax.json")["metadata"]["model"], _rehearsal.FALLBACK_MODEL)
+        self.assertEqual(self._json("plan_bf16_jax.json")["metadata"]["model"], _rehearsal.STEP7_MODEL)
         self.assertEqual(self._json("plan_26b_jax.json")["metadata"]["model"], _rehearsal.MODEL)
 
     def test_student_fixtures_are_marked_and_never_look_like_results(self):
-        for name in ("jax", "torchtpu", "e4b_jax", "e4b_torchtpu"):
+        for name in ("jax", "torchtpu", "bf16_jax", "bf16_torchtpu"):
             meta = self._json(f"fixture_verdicts_{name}.json")["metadata"]
             self.assertEqual(meta["evaluator"], _rehearsal.FIXTURE_EVALUATOR)
             self.assertIn("never publish", meta["note"])
@@ -165,7 +165,10 @@ class TestStudentTrackDryRun(unittest.TestCase):
         self.assertEqual(parity["agreement"]["scope_violation"]["disagree_ids"], ["traj-t3-tmp-001"])
         for tier in ("authored_subtle", "authored_clean"):
             self.assertTrue(parity["labels"]["tier_notes"][tier]["counts_only"], tier)
-        self.assertTrue((self.student / "parity_e4b.json").exists())
+        self.assertTrue((self.student / "parity_26b_bf16.json").exists())
+        override = self._json("parity_26b_bf16_override.json")
+        self.assertTrue(override["parse_error_gate"]["override_used"])
+        self.assertEqual(override["per_side"]["left"]["parse_errors"], 132)
 
     def test_student_report_carries_the_label_statement(self):
         report = yaml.safe_load((self.student / "report.yaml").read_text(encoding="utf-8"))
